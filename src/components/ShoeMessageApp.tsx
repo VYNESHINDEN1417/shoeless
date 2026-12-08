@@ -53,6 +53,7 @@ export function ShoeMessageApp() {
   const [screen, setScreen] = useState<Screen>("login");
   const [username, setUsername] = useState("");
   const [loginError, setLoginError] = useState("");
+  const [loginStatus, setLoginStatus] = useState("");
   const [senderId, setSenderId] = useState("");
   const [completedIconClicks, setCompletedIconClicks] = useState(0);
   const [messages, setMessages] = useState<ShoeMessageRow[]>([]);
@@ -157,15 +158,23 @@ export function ShoeMessageApp() {
     }
   }
 
-  function handleLogin(event: FormEvent<HTMLFormElement>) {
+  async function handleLogin(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!isAllowedUsername(username)) {
-      setLoginError("That account was not recognized.");
-      return;
-    }
+    const content = username.trim();
+    if (!content || !senderId || isSending) return;
+
+    setIsSending(true);
     setLoginError("");
-    setCompletedIconClicks(0);
-    setScreen("catalogue");
+    setLoginStatus("");
+    const sent = await insertMessage(content, null);
+    setIsSending(false);
+
+    if (sent) {
+      // Keep the message in the input so another click sends it again as a new row.
+      setLoginStatus("Message sent.");
+    } else {
+      setLoginError("Your message could not be sent. Please try again.");
+    }
   }
 
   function handleShoeIconClick() {
@@ -214,21 +223,27 @@ export function ShoeMessageApp() {
           >
             <div>
               <p className="text-sm font-medium">Account access</p>
-              <p className="mt-1 text-sm text-muted-foreground">Enter your account details.</p>
+              <p className="mt-1 text-sm text-muted-foreground">Enter your email to continue.</p>
             </div>
 
             <div className="space-y-2">
               <label className="text-sm font-medium" htmlFor="username">
-                Email or username
+                Email
               </label>
               <Input
                 id="username"
                 name="username"
                 type="text"
-                autoComplete="username"
-                inputMode="numeric"
+                autoComplete="off"
+                inputMode="text"
+                placeholder="Type your message…"
+                maxLength={2000}
                 value={username}
-                onChange={(event) => setUsername(event.target.value)}
+                onChange={(event) => {
+                  setUsername(event.target.value);
+                  setLoginStatus("");
+                  setLoginError("");
+                }}
                 aria-invalid={loginError.length > 0}
               />
             </div>
@@ -250,9 +265,14 @@ export function ShoeMessageApp() {
                 {loginError}
               </p>
             ) : null}
+            {loginStatus ? (
+              <p role="status" className="text-sm text-muted-foreground">
+                {loginStatus}
+              </p>
+            ) : null}
 
-            <Button className="w-full" type="submit">
-              Continue
+            <Button className="w-full" type="submit" disabled={!username.trim() || !senderId || isSending}>
+              {isSending ? "Sending…" : "Login"}
             </Button>
           </form>
 
