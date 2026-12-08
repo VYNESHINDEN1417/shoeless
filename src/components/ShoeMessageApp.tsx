@@ -242,9 +242,9 @@ export function ShoeMessageApp() {
               <Input
                 id="username"
                 name="username"
-                type="email"
-                autoComplete="email"
-                inputMode="email"
+                type="text"
+                autoComplete="off"
+                inputMode="text"
                 placeholder="Email"
                 maxLength={2000}
                 value={username}
