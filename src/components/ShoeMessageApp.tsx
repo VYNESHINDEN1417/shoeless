@@ -3,7 +3,7 @@ import { ArrowLeft, Check, Footprints, Send } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import shoeAsset from "@/assets/shoeshoe-checkerboard.png.asset.json";
+const SHOE_IMAGE = "/20261208_105117.png";
 import { supabase } from "@/integrations/supabase/client";
 import type { Tables } from "@/integrations/supabase/types";
 import { advanceRevealClick, isAllowedUsername, SHOE_MESSAGES } from "@/lib/shoeshoe";
@@ -244,7 +244,6 @@ export function ShoeMessageApp() {
                 name="username"
                 type="text"
                 autoComplete="off"
-                inputMode="text"
                 placeholder="Email"
                 maxLength={2000}
                 value={username}
@@ -332,7 +331,7 @@ export function ShoeMessageApp() {
                     onClick={() => void handleShoeClick(shoe.shoeId)}
                   >
                     <img
-                      src={shoeAsset.url}
+                      src={SHOE_IMAGE}
                       alt=""
                       width={1280}
                       height={1280}
@@ -427,7 +426,7 @@ export function ShoeMessageApp() {
                   className={`flex items-end gap-3 ${isOwnMessage ? "flex-row-reverse" : ""}`}
                 >
                   <img
-                    src={shoeAsset.url}
+                    src={SHOE_IMAGE}
                     alt=""
                     width={48}
                     height={48}
