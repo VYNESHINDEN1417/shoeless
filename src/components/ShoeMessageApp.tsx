@@ -3,7 +3,7 @@ import { ArrowLeft, Check, Footprints, Send } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-const SHOE_IMAGE = "/shoeshoe.png";
+const SHOE_IMAGE = "/20261208_105117.png";
 import { supabase } from "@/integrations/supabase/client";
 import type { Tables } from "@/integrations/supabase/types";
 import { advanceRevealClick, isAllowedUsername, SHOE_MESSAGES } from "@/lib/shoeshoe";
