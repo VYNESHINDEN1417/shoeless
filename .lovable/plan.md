@@ -10,7 +10,7 @@
 
 ## Technical details
 - Keep this as the home page and use the uploaded image through Lovable’s asset flow.
-- Message records need content, shoe identifier, sender, and creation time; database access policies must match the access choice below.
+- Message records need content, shoe identifier, sender, and creation time; database policies will allow public reading and sending, matching the owner's accepted username-only access.
 - No user profile data needs to be stored.
-- The exact username-only screen cannot secure the private conversation. I will not implement database policies or describe the chat as private until the owner chooses whether that limitation is acceptable or real sign-in is required.
+- The owner has accepted that anyone who finds the site can read and send messages. The entry screen is a visual gate, not security; do not describe the conversation as private or protected.
 - Verify catalogue clicks, the six-click reveal/reset behavior, persistence, and realtime updates as far as the available signed-in test setup allows.
