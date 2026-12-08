@@ -256,7 +256,6 @@ export function ShoeMessageApp() {
             </Button>
           </form>
 
-          <p className="mt-5 text-center text-xs text-muted-foreground">No password is needed.</p>
         </div>
       </main>
     );
