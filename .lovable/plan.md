@@ -11,5 +11,6 @@
 ## Technical details
 - Keep this as the home page and use the uploaded image through Lovable’s asset flow.
 - Message records need content, shoe identifier, sender, and creation time; database access policies must match the access choice below.
+- No user profile data needs to be stored.
 - The exact username-only screen cannot secure the private conversation. I will not implement database policies or describe the chat as private until the owner chooses whether that limitation is acceptable or real sign-in is required.
 - Verify catalogue clicks, the six-click reveal/reset behavior, persistence, and realtime updates as far as the available signed-in test setup allows.
