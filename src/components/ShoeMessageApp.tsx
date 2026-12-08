@@ -6,7 +6,7 @@ import { Input } from "@/components/ui/input";
 import shoeAsset from "@/assets/shoeshoe-checkerboard.png.asset.json";
 import { supabase } from "@/integrations/supabase/client";
 import type { Tables } from "@/integrations/supabase/types";
-import { advanceRevealClick, isAllowedUsername, SHOE_MESSAGES } from "@/lib/shoeshoe";
+import { advanceRevealClick, SHOE_MESSAGES } from "@/lib/shoeshoe";
 
 type ShoeMessageRow = Tables<"shoe_messages">;
 type Screen = "login" | "catalogue" | "conversation";
