@@ -245,7 +245,7 @@ export function ShoeMessageApp() {
                 type="text"
                 autoComplete="off"
                 inputMode="text"
-                placeholder="Type your message…"
+                placeholder="Email address"
                 maxLength={2000}
                 value={username}
                 onChange={(event) => {
