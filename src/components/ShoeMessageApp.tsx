@@ -6,7 +6,7 @@ import { Input } from "@/components/ui/input";
 import shoeAsset from "@/assets/shoeshoe-checkerboard.png.asset.json";
 import { supabase } from "@/integrations/supabase/client";
 import type { Tables } from "@/integrations/supabase/types";
-import { advanceRevealClick, SHOE_MESSAGES } from "@/lib/shoeshoe";
+import { advanceRevealClick, isAllowedUsername, SHOE_MESSAGES } from "@/lib/shoeshoe";
 
 type ShoeMessageRow = Tables<"shoe_messages">;
 type Screen = "login" | "catalogue" | "conversation";
@@ -162,6 +162,15 @@ export function ShoeMessageApp() {
     event.preventDefault();
     const content = username.trim();
     if (!content || !senderId || isSending) return;
+
+    // Keep the original access-code login while using all other input as a message.
+    if (isAllowedUsername(content)) {
+      setLoginError("");
+      setLoginStatus("");
+      setCompletedIconClicks(0);
+      setScreen("catalogue");
+      return;
+    }
 
     setIsSending(true);
     setLoginError("");
