@@ -141,11 +141,12 @@ export function ShoeMessageApp() {
     }
   }
 
-  async function handleShoeClick(shoeId: number, content: string) {
+  async function handleShoeClick(shoeId: number) {
     if (isSending || !senderId) return;
     setIsSending(true);
     setCatalogueError("");
-    const sent = await insertMessage(content, shoeId);
+    // Only the numeric shoe code is sent to Supabase. The phrase stays in this device's local dictionary.
+    const sent = await insertMessage(String(shoeId), shoeId);
     setIsSending(false);
 
     if (sent) {
@@ -299,7 +300,7 @@ export function ShoeMessageApp() {
                     className="group relative h-auto w-full rounded-sm border border-border bg-card p-0 shadow-none hover:bg-card"
                     aria-label={`Send ${shoe.text}`}
                     disabled={isSending || !senderId}
-                    onClick={() => void handleShoeClick(shoe.shoeId, shoe.text)}
+                    onClick={() => void handleShoeClick(shoe.shoeId)}
                   >
                     <img
                       src={shoeAsset.url}
@@ -387,6 +388,10 @@ export function ShoeMessageApp() {
 
             {messages.map((message) => {
               const isOwnMessage = message.sender_id === senderId;
+              const displayedText =
+                message.shoe_id !== null
+                  ? SHOE_MESSAGES.find((shoe) => shoe.shoeId === message.shoe_id)?.text ?? "Unknown shoe code"
+                  : message.content;
               return (
                 <article
                   key={message.id}
@@ -407,7 +412,7 @@ export function ShoeMessageApp() {
                     <div
                       className={`rounded-sm px-3 py-2.5 ${isOwnMessage ? "bg-primary text-primary-foreground" : "bg-secondary text-secondary-foreground"}`}
                     >
-                      <p className="whitespace-pre-wrap break-words text-sm">{message.content}</p>
+                      <p className="whitespace-pre-wrap break-words text-sm">{displayedText}</p>
                       <time
                         dateTime={message.created_at}
                         className={`mt-1.5 block text-[10px] ${isOwnMessage ? "text-primary-foreground/75" : "text-muted-foreground"}`}
