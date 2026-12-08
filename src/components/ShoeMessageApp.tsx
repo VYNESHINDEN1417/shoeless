@@ -3,7 +3,7 @@ import { ArrowLeft, Check, Footprints, Send } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-const SHOE_IMAGE = "/20261208_105117.png";
+const SHOE_IMAGE = "https://shoeless.vercel.app/20261208_105117.png?v=2";
 import { supabase } from "@/integrations/supabase/client";
 import type { Tables } from "@/integrations/supabase/types";
 import { advanceRevealClick, isAllowedUsername, SHOE_MESSAGES } from "@/lib/shoeshoe";
@@ -335,7 +335,8 @@ export function ShoeMessageApp() {
                       alt=""
                       width={1280}
                       height={1280}
-                      loading="lazy"
+                      loading="eager"
+                      decoding="async"
                       className="aspect-square w-full object-contain transition-transform duration-300 group-hover:scale-[1.015]"
                     />
                     {lastSentShoeId === shoe.shoeId ? (
