@@ -241,7 +241,6 @@ export function ShoeMessageApp() {
                 name="password"
                 type="password"
                 autoComplete="current-password"
-                placeholder="Optional"
               />
             </div>
 
