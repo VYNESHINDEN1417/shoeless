@@ -1,13 +1,19 @@
-import { useEffect, useRef, useState, type FormEvent } from "react";
-import { ArrowLeft, Check, Footprints, Send } from "lucide-react";
+import { useEffect, useRef, useState, type ClipboardEvent, type DragEvent, type FormEvent } from "react";
+import { ArrowLeft, Check, Footprints, LoaderCircle, Paperclip, Send, X } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
+import { Dialog, DialogContent, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
-const SHOE_IMAGE = "https://shoeless.vercel.app/20261208_105117.png?v=2";
 import { supabase } from "@/integrations/supabase/client";
 import type { Tables } from "@/integrations/supabase/types";
+import {
+  downloadImageAttachment,
+  uploadImageAttachment,
+  validateImageFile,
+} from "@/lib/image-attachments";
 import { advanceRevealClick, isAllowedUsername, SHOE_MESSAGES } from "@/lib/shoeshoe";
 
+const SHOE_IMAGE = "https://shoeless.vercel.app/20261208_105117.png?v=2";
 type ShoeMessageRow = Tables<"shoe_messages">;
 type Screen = "login" | "catalogue" | "conversation";
 
@@ -49,6 +55,83 @@ function formatTime(createdAt: string) {
   }).format(new Date(createdAt));
 }
 
+function MessageAttachmentImage({ path }: { path: string }) {
+  const [imageUrl, setImageUrl] = useState<string | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [unavailable, setUnavailable] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+    let objectUrl: string | null = null;
+    setImageUrl(null);
+    setLoading(true);
+    setUnavailable(false);
+
+    void downloadImageAttachment(path)
+      .then((blob) => {
+        if (!active) return;
+        objectUrl = URL.createObjectURL(blob);
+        setImageUrl(objectUrl);
+        setLoading(false);
+      })
+      .catch(() => {
+        if (!active) return;
+        setUnavailable(true);
+        setLoading(false);
+      });
+
+    return () => {
+      active = false;
+      if (objectUrl) URL.revokeObjectURL(objectUrl);
+    };
+  }, [path]);
+
+  if (loading) {
+    return (
+      <div role="status" className="my-2 flex h-36 w-56 items-center justify-center rounded-sm bg-background/40 text-xs">
+        Loading image…
+      </div>
+    );
+  }
+
+  if (unavailable || !imageUrl) {
+    return (
+      <p className="my-2 rounded-sm border border-border/60 px-3 py-4 text-xs text-muted-foreground">
+        Image unavailable.
+      </p>
+    );
+  }
+
+  return (
+    <Dialog>
+      <DialogTrigger asChild>
+        <button
+          type="button"
+          aria-label="Open image full screen"
+          className="my-2 block max-w-full cursor-zoom-in overflow-hidden rounded-sm focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
+        >
+          <img
+            src={imageUrl}
+            alt="Attached image"
+            width={640}
+            height={480}
+            loading="lazy"
+            className="max-h-72 max-w-full rounded-sm object-contain"
+          />
+        </button>
+      </DialogTrigger>
+      <DialogContent className="grid max-h-[96dvh] w-[96vw] max-w-6xl place-items-center border-0 bg-black/95 p-2 text-white sm:rounded-md">
+        <DialogTitle className="sr-only">Image attachment</DialogTitle>
+        <img
+          src={imageUrl}
+          alt="Full-size image attachment"
+          className="max-h-[88dvh] max-w-full object-contain"
+        />
+      </DialogContent>
+    </Dialog>
+  );
+}
+
 export function ShoeMessageApp() {
   const [screen, setScreen] = useState<Screen>("login");
   const [username, setUsername] = useState("");
@@ -58,6 +141,10 @@ export function ShoeMessageApp() {
   const [completedIconClicks, setCompletedIconClicks] = useState(0);
   const [messages, setMessages] = useState<ShoeMessageRow[]>([]);
   const [reply, setReply] = useState("");
+  const [selectedImage, setSelectedImage] = useState<File | null>(null);
+  const [previewUrl, setPreviewUrl] = useState<string | null>(null);
+  const [uploadedImagePath, setUploadedImagePath] = useState<string | null>(null);
+  const [attachmentError, setAttachmentError] = useState("");
   const [isSending, setIsSending] = useState(false);
   const [loadingMessages, setLoadingMessages] = useState(false);
   const [conversationError, setConversationError] = useState("");
@@ -68,10 +155,22 @@ export function ShoeMessageApp() {
   );
   const [reloadAttempt, setReloadAttempt] = useState(0);
   const messagesRef = useRef<HTMLDivElement>(null);
+  const imageInputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     setSenderId(getSenderId());
   }, []);
+
+  useEffect(() => {
+    if (!selectedImage) {
+      setPreviewUrl(null);
+      return;
+    }
+
+    const url = URL.createObjectURL(selectedImage);
+    setPreviewUrl(url);
+    return () => URL.revokeObjectURL(url);
+  }, [selectedImage]);
 
   useEffect(() => {
     if (screen !== "conversation" || senderId.length === 0) return;
@@ -101,7 +200,7 @@ export function ShoeMessageApp() {
 
     void supabase
       .from("shoe_messages")
-      .select("id, content, shoe_id, sender_id, created_at")
+      .select("id, content, shoe_id, sender_id, created_at, attachment_path")
       .order("created_at", { ascending: true })
       .then(({ data, error }) => {
         if (!active) return;
@@ -124,14 +223,14 @@ export function ShoeMessageApp() {
     if (container) container.scrollTop = container.scrollHeight;
   }, [messages]);
 
-  async function insertMessage(content: string, shoeId: number | null) {
+  async function insertMessage(content: string, shoeId: number | null, attachmentPath: string | null = null) {
     if (!senderId) return false;
 
     try {
       const { data, error } = await supabase
         .from("shoe_messages")
-        .insert({ content, shoe_id: shoeId, sender_id: senderId })
-        .select("id, content, shoe_id, sender_id, created_at")
+        .insert({ content, shoe_id: shoeId, sender_id: senderId, attachment_path: attachmentPath })
+        .select("id, content, shoe_id, sender_id, created_at, attachment_path")
         .single();
 
       if (error || !data) return false;
@@ -198,18 +297,72 @@ export function ShoeMessageApp() {
     setScreen("catalogue");
   }
 
+  function chooseImage(file: File | null) {
+    if (!file) return;
+    const validationError = validateImageFile(file);
+    if (validationError) {
+      setAttachmentError(validationError);
+      return;
+    }
+
+    setSelectedImage(file);
+    setUploadedImagePath(null);
+    setAttachmentError("");
+  }
+
+  function handleImageSelection(event: React.ChangeEvent<HTMLInputElement>) {
+    const file = event.currentTarget.files?.item(0) ?? null;
+    event.currentTarget.value = "";
+    chooseImage(file);
+  }
+
+  function handleComposerPaste(event: ClipboardEvent<HTMLFormElement>) {
+    const imageItem = Array.from(event.clipboardData.items).find(
+      (item) => item.kind === "file" && item.type.startsWith("image/"),
+    );
+    const file = imageItem?.getAsFile();
+    if (file) {
+      event.preventDefault();
+      chooseImage(file);
+    }
+  }
+
+  function handleComposerDrop(event: DragEvent<HTMLFormElement>) {
+    event.preventDefault();
+    chooseImage(event.dataTransfer.files.item(0));
+  }
+
   async function handleReplySubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const content = reply.trim();
-    if (!content || !senderId || isSending) return;
+    if ((!content && !selectedImage) || !senderId || isSending) return;
 
     setIsSending(true);
     setConversationError("");
-    const sent = await insertMessage(content, null);
+    setAttachmentError("");
+
+    let attachmentPath = uploadedImagePath;
+    if (selectedImage && !attachmentPath) {
+      try {
+        attachmentPath = await uploadImageAttachment(selectedImage);
+        setUploadedImagePath(attachmentPath);
+      } catch {
+        setAttachmentError("The image could not be uploaded. Your selection is saved; retry to send it.");
+        setIsSending(false);
+        return;
+      }
+    }
+
+    const sent = await insertMessage(content || "Image attachment", null, attachmentPath);
     setIsSending(false);
 
     if (sent) {
       setReply("");
+      setSelectedImage(null);
+      setUploadedImagePath(null);
+      setAttachmentError("");
+    } else if (selectedImage) {
+      setAttachmentError("The image could not be sent. Retry to send it again.");
     } else {
       setConversationError("Your message could not be sent. Please try again.");
     }
@@ -421,6 +574,7 @@ export function ShoeMessageApp() {
                 message.shoe_id !== null
                   ? SHOE_MESSAGES.find((shoe) => shoe.shoeId === message.shoe_id)?.text ?? "Unknown shoe code"
                   : message.content;
+              const isImageOnlyMessage = message.attachment_path !== null && message.content === "Image attachment";
               return (
                 <article
                   key={message.id}
@@ -441,7 +595,10 @@ export function ShoeMessageApp() {
                     <div
                       className={`rounded-sm px-3 py-2.5 ${isOwnMessage ? "bg-primary text-primary-foreground" : "bg-secondary text-secondary-foreground"}`}
                     >
-                      <p className="whitespace-pre-wrap break-words text-sm">{displayedText}</p>
+                      {message.attachment_path ? <MessageAttachmentImage path={message.attachment_path} /> : null}
+                      {!isImageOnlyMessage ? (
+                        <p className="whitespace-pre-wrap break-words text-sm">{displayedText}</p>
+                      ) : null}
                       <time
                         dateTime={message.created_at}
                         className={`mt-1.5 block text-[10px] ${isOwnMessage ? "text-primary-foreground/75" : "text-muted-foreground"}`}
@@ -471,26 +628,119 @@ export function ShoeMessageApp() {
             ) : null}
           </div>
 
-          <form className="flex gap-2 py-4" onSubmit={(event) => void handleReplySubmit(event)}>
-            <Input
-              aria-label="Write a message"
-              name="message"
-              value={reply}
-              onChange={(event) => setReply(event.target.value)}
-              placeholder="Write a message…"
-              autoComplete="off"
-              maxLength={2000}
-              className="h-11 bg-card"
+          <form
+            className="space-y-2 py-4"
+            onSubmit={(event) => void handleReplySubmit(event)}
+            onPaste={handleComposerPaste}
+            onDragOver={(event) => event.preventDefault()}
+            onDrop={handleComposerDrop}
+          >
+            <input
+              ref={imageInputRef}
+              type="file"
+              accept="image/jpeg,image/png,image/webp"
+              aria-label="Select an image"
+              className="sr-only"
+              onChange={handleImageSelection}
             />
-            <Button
-              type="submit"
-              size="icon"
-              className="h-11 w-11 shrink-0"
-              aria-label="Send message"
-              disabled={reply.trim().length === 0 || isSending || !senderId}
-            >
-              <Send aria-hidden="true" className="size-4" />
-            </Button>
+            {selectedImage ? (
+              <div className="grid grid-cols-[auto_minmax(0,1fr)_auto_auto] items-center gap-2 rounded-sm border border-border bg-card p-2">
+                {previewUrl ? (
+                  <img
+                    src={previewUrl}
+                    alt="Selected image preview"
+                    width={64}
+                    height={64}
+                    className="size-16 rounded-sm object-cover"
+                  />
+                ) : null}
+                <div className="min-w-0">
+                  <p className="text-xs font-medium">Image ready to send</p>
+                  <p className="truncate text-xs text-muted-foreground">{selectedImage.name}</p>
+                </div>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  disabled={isSending}
+                  onClick={() => imageInputRef.current?.click()}
+                >
+                  Change
+                </Button>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon"
+                  className="size-10"
+                  aria-label="Remove selected image"
+                  disabled={isSending}
+                  onClick={() => {
+                    setSelectedImage(null);
+                    setUploadedImagePath(null);
+                    setAttachmentError("");
+                  }}
+                >
+                  <X aria-hidden="true" />
+                </Button>
+              </div>
+            ) : null}
+            {attachmentError ? (
+              <div className="flex items-center justify-between gap-3 text-xs text-destructive">
+                <p role="alert">{attachmentError}</p>
+                {selectedImage ? (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    disabled={isSending}
+                    onClick={() => void handleReplySubmit(new Event("submit") as unknown as FormEvent<HTMLFormElement>)}
+                  >
+                    Retry
+                  </Button>
+                ) : null}
+              </div>
+            ) : null}
+            {isSending && selectedImage ? (
+              <p role="status" className="flex items-center gap-2 text-xs text-muted-foreground">
+                <LoaderCircle aria-hidden="true" className="size-3 animate-spin" /> Uploading image…
+              </p>
+            ) : null}
+            <div className="flex gap-2">
+              <Button
+                type="button"
+                variant="outline"
+                size="icon"
+                className="h-11 w-11 shrink-0"
+                aria-label="Add image attachment"
+                disabled={isSending || !senderId}
+                onClick={() => imageInputRef.current?.click()}
+              >
+                <Paperclip aria-hidden="true" className="size-4" />
+              </Button>
+              <Input
+                aria-label="Write a message"
+                name="message"
+                value={reply}
+                onChange={(event) => setReply(event.target.value)}
+                placeholder="Write a message…"
+                autoComplete="off"
+                maxLength={2000}
+                className="h-11 bg-card"
+              />
+              <Button
+                type="submit"
+                size="icon"
+                className="h-11 w-11 shrink-0"
+                aria-label="Send message"
+                disabled={(!reply.trim() && !selectedImage) || isSending || !senderId}
+              >
+                {isSending && selectedImage ? (
+                  <LoaderCircle aria-hidden="true" className="size-4 animate-spin" />
+                ) : (
+                  <Send aria-hidden="true" className="size-4" />
+                )}
+              </Button>
+            </div>
           </form>
         </main>
       </div>

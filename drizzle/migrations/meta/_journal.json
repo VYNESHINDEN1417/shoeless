@@ -8,6 +8,13 @@
       "when": 1796699183972,
       "tag": "0000_create_shoe_messages",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1797284347960,
+      "tag": "0001_add_shoe_message_image_attachments",
+      "breakpoints": true
     }
   ]
 }
