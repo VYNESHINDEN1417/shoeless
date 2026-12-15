@@ -701,8 +701,8 @@ export function ShoeMessageApp() {
   }
 
   return (
-    <div className="flex min-h-screen flex-col bg-background text-foreground">
-      <div className="mx-auto flex min-h-screen w-full max-w-3xl flex-col px-4 sm:px-7">
+    <div className="flex h-dvh flex-col overflow-hidden bg-background text-foreground">
+      <div className="mx-auto flex h-full min-h-0 w-full max-w-3xl flex-col px-4 sm:px-7">
         <header className="flex h-16 shrink-0 items-center justify-between border-b border-border">
           <Button
             type="button"
@@ -724,7 +724,7 @@ export function ShoeMessageApp() {
           </span>
         </header>
 
-        <main className="flex flex-1 flex-col pt-7">
+        <main className="flex min-h-0 flex-1 flex-col pt-7">
           <div className="mb-5 flex items-end justify-between">
             <div>
               <p className="text-[11px] font-medium uppercase tracking-[0.16em] text-muted-foreground">
@@ -740,7 +740,7 @@ export function ShoeMessageApp() {
             role="log"
             aria-label="Conversation messages"
             aria-live="polite"
-            className="flex min-h-[320px] flex-1 flex-col gap-5 overflow-y-auto border-y border-border py-5"
+            className="flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto overscroll-contain border-y border-border py-5"
           >
             {loadingMessages && messages.length === 0 ? (
               <p className="m-auto text-sm text-muted-foreground">Loading conversation…</p>
