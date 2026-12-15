@@ -186,7 +186,7 @@ export function ShoeMessageApp() {
     let partnerWasOnline = false;
     let active = true;
     const channel = supabase
-      .channel(`shoe-presence-${senderId}`, { config: { presence: { key: senderId } } })
+      .channel("shoe-presence", { config: { presence: { key: senderId } } })
       .on("presence", { event: "sync" }, () => {
         if (!active) return;
         const entries = Object.values(channel.presenceState()).flat() as Array<{ account_id?: string }>;
