@@ -63,6 +63,28 @@ function formatLastSeen(lastSeen: string | null) {
   return `Active ${elapsedDays} days ago`;
 }
 
+function getMessageDayKey(createdAt: string) {
+  const date = new Date(createdAt);
+  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
+}
+
+function formatMessageDay(createdAt: string) {
+  const date = new Date(createdAt);
+  const today = new Date();
+  const yesterday = new Date(today);
+  yesterday.setDate(today.getDate() - 1);
+
+  if (getMessageDayKey(createdAt) === getMessageDayKey(today.toISOString())) return "Today";
+  if (getMessageDayKey(createdAt) === getMessageDayKey(yesterday.toISOString())) return "Yesterday";
+
+  return new Intl.DateTimeFormat(undefined, {
+    weekday: "long",
+    month: "long",
+    day: "numeric",
+    year: date.getFullYear() === today.getFullYear() ? undefined : "numeric",
+  }).format(date);
+}
+
 function formatTime(createdAt: string) {
   return new Intl.DateTimeFormat(undefined, {
     month: "short",
@@ -750,7 +772,10 @@ export function ShoeMessageApp() {
               <p className="m-auto text-sm text-muted-foreground">No messages yet.</p>
             ) : null}
 
-            {messages.map((message) => {
+            {messages.map((message, index) => {
+              const messageDay = getMessageDayKey(message.created_at);
+              const previousDay = index > 0 ? getMessageDayKey(messages[index - 1].created_at) : null;
+              const startsNewDay = messageDay !== previousDay;
               const isOwnMessage = (message.sender_id.startsWith("222222:") ? "222222" : "042521") === activeAccount;
               const displayedText =
                 message.shoe_id !== null
@@ -758,8 +783,17 @@ export function ShoeMessageApp() {
                   : message.content;
               const isImageOnlyMessage = message.attachment_path !== null && message.content === "Image attachment";
               return (
-                <article
-                  key={message.id}
+                <div key={message.id} className="space-y-5">
+                  {startsNewDay ? (
+                    <div className="flex items-center gap-3" aria-label={formatMessageDay(message.created_at)}>
+                      <span aria-hidden="true" className="h-px flex-1 bg-border" />
+                      <time dateTime={message.created_at} className="shrink-0 rounded-full border border-border bg-background px-3 py-1 text-[10px] font-medium tracking-wide text-muted-foreground">
+                        {formatMessageDay(message.created_at)}
+                      </time>
+                      <span aria-hidden="true" className="h-px flex-1 bg-border" />
+                    </div>
+                  ) : null}
+                  <article
                   className={`flex items-end gap-3 ${isOwnMessage ? "flex-row-reverse" : ""}`}
                 >
                   <img
@@ -789,7 +823,8 @@ export function ShoeMessageApp() {
                       </time>
                     </div>
                   </div>
-                </article>
+                  </article>
+                </div>
               );
             })}
 
