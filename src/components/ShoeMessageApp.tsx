@@ -35,6 +35,18 @@ function getSenderId(accountId: string) {
   }
 }
 
+function formatRelativeTime(timestamp: string) {
+  const minutes = Math.max(0, Math.floor((Date.now() - new Date(timestamp).getTime()) / 60000));
+  if (minutes < 1) return "just now";
+  if (minutes === 1) return "1 minute ago";
+  if (minutes < 60) return `${minutes} minutes ago`;
+  const hours = Math.floor(minutes / 60);
+  if (hours === 1) return "1 hour ago";
+  if (hours < 24) return `${hours} hours ago`;
+  const days = Math.floor(hours / 24);
+  return days === 1 ? "1 day ago" : `${days} days ago`;
+}
+
 function sortMessages(messages: ShoeMessageRow[]) {
   return [...messages].sort((left, right) => {
     const byTime = new Date(left.created_at).getTime() - new Date(right.created_at).getTime();
@@ -142,6 +154,7 @@ export function ShoeMessageApp() {
   const [loginStatus, setLoginStatus] = useState("");
   const [senderId, setSenderId] = useState("");
   const [activeAccount, setActiveAccount] = useState("");
+  const [partnerStatus, setPartnerStatus] = useState("Not active recently");
   const [completedIconClicks, setCompletedIconClicks] = useState(0);
   const [messages, setMessages] = useState<ShoeMessageRow[]>([]);
   const [reply, setReply] = useState("");
@@ -164,6 +177,42 @@ export function ShoeMessageApp() {
   useEffect(() => {
     setSenderId(getSenderId("042521"));
   }, []);
+
+  useEffect(() => {
+    if (screen !== "conversation" || !senderId || !activeAccount) return;
+
+    const partnerAccount = activeAccount === "042521" ? "222222" : "042521";
+    const lastSeenKey = `shoeshoe-last-seen-${partnerAccount}`;
+    let partnerWasOnline = false;
+    let active = true;
+    const channel = supabase
+      .channel(`shoe-presence-${senderId}`, { config: { presence: { key: senderId } } })
+      .on("presence", { event: "sync" }, () => {
+        if (!active) return;
+        const entries = Object.values(channel.presenceState()).flat() as Array<{ account_id?: string }>;
+        const partnerOnline = entries.some((entry) => entry.account_id === partnerAccount);
+        if (partnerOnline) {
+          partnerWasOnline = true;
+          window.localStorage.setItem(lastSeenKey, new Date().toISOString());
+          setPartnerStatus("Active now");
+        } else {
+          if (partnerWasOnline) window.localStorage.setItem(lastSeenKey, new Date().toISOString());
+          partnerWasOnline = false;
+          const lastSeen = window.localStorage.getItem(lastSeenKey);
+          setPartnerStatus(lastSeen ? `Active ${formatRelativeTime(lastSeen)}` : "Not active recently");
+        }
+      })
+      .subscribe((status) => {
+        if (status === "SUBSCRIBED") {
+          void channel.track({ account_id: activeAccount, sender_id: senderId, online_at: new Date().toISOString() });
+        }
+      });
+
+    return () => {
+      active = false;
+      void supabase.removeChannel(channel);
+    };
+  }, [screen, senderId, activeAccount]);
 
   useEffect(() => {
     if (!selectedImage) {
@@ -556,6 +605,7 @@ export function ShoeMessageApp() {
                 shoeshoe / daily notes
               </p>
               <h1 className="mt-2 text-2xl font-medium">Conversation</h1>
+              <p className="mt-1 text-xs text-muted-foreground">You: {activeAccount} · Partner: {partnerStatus}</p>
             </div>
           </div>
 
