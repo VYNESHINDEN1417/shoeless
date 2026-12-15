@@ -170,6 +170,9 @@ export function ShoeMessageApp() {
   const [catalogueError, setCatalogueError] = useState("");
   const [lastSentShoeId, setLastSentShoeId] = useState<number | null>(null);
   const [revealedLoginShoeId, setRevealedLoginShoeId] = useState<number | null>(null);
+  const [loginTapProgress, setLoginTapProgress] = useState<{ shoeId: number; count: number } | null>(null);
+  const [sentLoginShoeId, setSentLoginShoeId] = useState<number | null>(null);
+  const loginStrokeTimerRef = useRef<number | null>(null);
   const [realtimeStatus, setRealtimeStatus] = useState<"connecting" | "live" | "offline">(
     "connecting",
   );
@@ -180,6 +183,27 @@ export function ShoeMessageApp() {
   useEffect(() => {
     setSenderId(getSenderId("042521"));
   }, []);
+
+  useEffect(() => () => {
+    if (loginStrokeTimerRef.current !== null) window.clearTimeout(loginStrokeTimerRef.current);
+  }, []);
+
+  function handleLoginShoeTap(shoeId: number) {
+    const nextCount = loginTapProgress?.shoeId === shoeId ? loginTapProgress.count + 1 : 1;
+    if (nextCount < 10) {
+      setLoginTapProgress({ shoeId, count: nextCount });
+      return;
+    }
+
+    setLoginTapProgress(null);
+    setRevealedLoginShoeId(shoeId);
+    setSentLoginShoeId(shoeId);
+    if (loginStrokeTimerRef.current !== null) window.clearTimeout(loginStrokeTimerRef.current);
+    loginStrokeTimerRef.current = window.setTimeout(() => {
+      setSentLoginShoeId((current) => current === shoeId ? null : current);
+      loginStrokeTimerRef.current = null;
+    }, 1400);
+  }
 
   useEffect(() => {
     // Persist last-seen independently of Realtime Presence. This survives app closure
@@ -484,10 +508,10 @@ export function ShoeMessageApp() {
                     <li key={shoe.shoeId} className="min-w-0">
                       <button
                         type="button"
-                        aria-label={`Reveal message ${shoe.shoeId}`}
+                        aria-label={`Tap ${10 - (loginTapProgress?.shoeId === shoe.shoeId ? loginTapProgress.count : 0)} more times to unlock shoe ${shoe.shoeId}'s message`}
                         aria-pressed={revealedLoginShoeId === shoe.shoeId}
-                        onClick={() => setRevealedLoginShoeId((current) => current === shoe.shoeId ? null : shoe.shoeId)}
-                        className={`group block w-full overflow-hidden rounded-sm border bg-white/70 p-1.5 transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#77736d] sm:p-2 ${revealedLoginShoeId === shoe.shoeId ? "border-[#77736d] shadow-md" : "border-[#d9d5ce] hover:border-[#aaa49a]"}`}
+                        onClick={() => handleLoginShoeTap(shoe.shoeId)}
+                        className={`group block w-full overflow-hidden rounded-sm border bg-white/70 p-1.5 transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#77736d] sm:p-2 ${sentLoginShoeId === shoe.shoeId ? "border-2 border-red-500 shadow-[0_0_0_1px_rgba(239,68,68,0.35)]" : "border-[#d9d5ce] hover:border-[#aaa49a]"}`}
                       >
                         <img
                           src={SHOE_IMAGE}
@@ -501,13 +525,18 @@ export function ShoeMessageApp() {
                         <span className="mt-1 block text-center text-[8px] font-semibold uppercase tracking-[0.12em] text-[#77736d] sm:text-[9px]">
                           Shoe {String(shoe.shoeId).padStart(2, "0")}
                         </span>
+                        {loginTapProgress?.shoeId === shoe.shoeId && (
+                          <span className="mt-1 block text-center text-[8px] tabular-nums text-[#77736d]" aria-live="polite">
+                            {loginTapProgress.count}/10
+                          </span>
+                        )}
                       </button>
                     </li>
                   ))}
                 </ul>
                 <div className="mt-3 flex min-h-10 items-center justify-center border-t border-[#d9d5ce] px-2 pt-2 text-center">
                   {revealedLoginShoeId === null ? (
-                    <p className="text-[9px] uppercase tracking-[0.14em] text-[#77736d]">Tap a shoe to reveal its message</p>
+                    <p className="text-[9px] uppercase tracking-[0.14em] text-[#77736d]">Tap the same shoe 10 times to unlock its message</p>
                   ) : (
                     <p role="status" className="text-xs font-medium text-[#34312d] sm:text-sm">
                       {SHOE_MESSAGES.find((shoe) => shoe.shoeId === revealedLoginShoeId)?.text}
