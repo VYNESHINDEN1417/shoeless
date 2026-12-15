@@ -14,6 +14,12 @@ export type Database = {
   }
   public: {
     Tables: {
+      shoe_presence: {
+        Row: { account_id: string; last_seen: string }
+        Insert: { account_id: string; last_seen?: string }
+        Update: { account_id?: string; last_seen?: string }
+        Relationships: []
+      }
       shoe_messages: {
         Row: {
           attachment_path: string | null
