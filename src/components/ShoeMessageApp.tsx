@@ -11,7 +11,7 @@ import {
   uploadImageAttachment,
   validateImageFile,
 } from "@/lib/image-attachments";
-import { advanceRevealClick, isAllowedUsername, SHOE_MESSAGES } from "@/lib/shoeshoe";
+import { advanceRevealClick, isAllowedUsername, SECOND_ACCESS_ID, SHOE_MESSAGES } from "@/lib/shoeshoe";
 
 const SHOE_IMAGE = "https://shoeless.vercel.app/20261208_105117.png?v=2";
 type ShoeMessageRow = Tables<"shoe_messages">;
@@ -19,16 +19,19 @@ type Screen = "login" | "catalogue" | "conversation";
 
 const SENDER_STORAGE_KEY = "shoeshoe-sender-id";
 
-function getSenderId() {
+function getSenderId(accountId: string) {
   try {
-    const storedId = window.localStorage.getItem(SENDER_STORAGE_KEY);
+    const storageKey = accountId === SECOND_ACCESS_ID ? `${SENDER_STORAGE_KEY}-222222` : SENDER_STORAGE_KEY;
+    const storedId = window.localStorage.getItem(storageKey);
     if (storedId) return storedId;
 
     const newId = window.crypto.randomUUID();
-    window.localStorage.setItem(SENDER_STORAGE_KEY, newId);
-    return newId;
+    const accountSenderId = accountId === SECOND_ACCESS_ID ? `222222:${newId}` : newId;
+    window.localStorage.setItem(storageKey, accountSenderId);
+    return accountSenderId;
   } catch {
-    return window.crypto.randomUUID();
+    const newId = window.crypto.randomUUID();
+    return accountId === SECOND_ACCESS_ID ? `222222:${newId}` : newId;
   }
 }
 
@@ -138,6 +141,7 @@ export function ShoeMessageApp() {
   const [loginError, setLoginError] = useState("");
   const [loginStatus, setLoginStatus] = useState("");
   const [senderId, setSenderId] = useState("");
+  const [activeAccount, setActiveAccount] = useState("");
   const [completedIconClicks, setCompletedIconClicks] = useState(0);
   const [messages, setMessages] = useState<ShoeMessageRow[]>([]);
   const [reply, setReply] = useState("");
@@ -158,7 +162,7 @@ export function ShoeMessageApp() {
   const imageInputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
-    setSenderId(getSenderId());
+    setSenderId(getSenderId("042521"));
   }, []);
 
   useEffect(() => {
@@ -264,6 +268,8 @@ export function ShoeMessageApp() {
 
     // Keep the original access-code login while using all other input as a message.
     if (isAllowedUsername(content)) {
+      setActiveAccount(content);
+      setSenderId(getSenderId(content));
       setLoginError("");
       setLoginStatus("");
       setCompletedIconClicks(0);
@@ -385,7 +391,7 @@ export function ShoeMessageApp() {
           >
             <div>
               <p className="text-sm font-medium">Account access</p>
-              <p className="mt-1 text-sm text-muted-foreground">Enter your email to continue.</p>
+              <p className="mt-1 text-sm text-muted-foreground">Enter your account access code to continue.</p>
             </div>
 
             <div className="space-y-2">
@@ -397,7 +403,7 @@ export function ShoeMessageApp() {
                 name="username"
                 type="text"
                 autoComplete="off"
-                placeholder="Email"
+                placeholder="Account access code"
                 maxLength={2000}
                 value={username}
                 onChange={(event) => {
@@ -590,7 +596,7 @@ export function ShoeMessageApp() {
                   />
                   <div className={`max-w-[82%] ${isOwnMessage ? "text-right" : ""}`}>
                     <p className="mb-1 text-[11px] text-muted-foreground">
-                      {isOwnMessage ? "You" : "Other device"}
+                      {isOwnMessage ? `You · ${activeAccount}` : message.sender_id.startsWith("222222:") ? "222222" : "042521"}
                     </p>
                     <div
                       className={`rounded-sm px-3 py-2.5 ${isOwnMessage ? "bg-primary text-primary-foreground" : "bg-secondary text-secondary-foreground"}`}
