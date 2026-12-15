@@ -37,8 +37,8 @@ function getSenderId(accountId: string) {
 
 function sortMessages(messages: ShoeMessageRow[]) {
   return [...messages].sort((left, right) => {
-    const byTime = new Date(right.created_at).getTime() - new Date(left.created_at).getTime();
-    return byTime === 0 ? right.id.localeCompare(left.id) : byTime;
+    const byTime = new Date(left.created_at).getTime() - new Date(right.created_at).getTime();
+    return byTime === 0 ? left.id.localeCompare(right.id) : byTime;
   });
 }
 
@@ -319,7 +319,7 @@ export function ShoeMessageApp() {
     void supabase
       .from("shoe_messages")
       .select("id, content, shoe_id, sender_id, created_at, attachment_path")
-      .order("created_at", { ascending: false })
+      .order("created_at", { ascending: true })
       .then(({ data, error }) => {
         if (!active) return;
         if (error) {
@@ -338,7 +338,7 @@ export function ShoeMessageApp() {
 
   useEffect(() => {
     const container = messagesRef.current;
-    if (container) container.scrollTop = 0;
+    if (container) container.scrollTop = container.scrollHeight;
   }, [messages]);
 
   async function insertMessage(content: string, shoeId: number | null, attachmentPath: string | null = null) {
