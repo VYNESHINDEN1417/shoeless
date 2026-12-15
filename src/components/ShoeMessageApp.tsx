@@ -169,6 +169,7 @@ export function ShoeMessageApp() {
   const [conversationError, setConversationError] = useState("");
   const [catalogueError, setCatalogueError] = useState("");
   const [lastSentShoeId, setLastSentShoeId] = useState<number | null>(null);
+  const [revealedLoginShoeId, setRevealedLoginShoeId] = useState<number | null>(null);
   const [realtimeStatus, setRealtimeStatus] = useState<"connecting" | "live" | "offline">(
     "connecting",
   );
@@ -477,16 +478,42 @@ export function ShoeMessageApp() {
                 <span>Footwear / daily collection</span>
                 <span>Est. 2025</span>
               </div>
-              <div className="relative w-full overflow-hidden">
-                <img
-                  src={SHOE_IMAGE}
-                  alt="Shoeshoe footwear collection featuring multiple shoe styles"
-                  width={1280}
-                  height={1280}
-                  fetchPriority="high"
-                  decoding="async"
-                  className="mx-auto aspect-[1.18/1] max-h-[34dvh] w-full object-contain sm:max-h-[39dvh] lg:aspect-square lg:max-h-[min(72vh,760px)]"
-                />
+              <div className="relative w-full">
+                <ul className="grid grid-cols-4 gap-2 sm:gap-3" aria-label="Eight message shoes">
+                  {SHOE_MESSAGES.map((shoe) => (
+                    <li key={shoe.shoeId} className="min-w-0">
+                      <button
+                        type="button"
+                        aria-label={`Reveal message ${shoe.shoeId}`}
+                        aria-pressed={revealedLoginShoeId === shoe.shoeId}
+                        onClick={() => setRevealedLoginShoeId((current) => current === shoe.shoeId ? null : shoe.shoeId)}
+                        className={`group block w-full overflow-hidden rounded-sm border bg-white/70 p-1.5 transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#77736d] sm:p-2 ${revealedLoginShoeId === shoe.shoeId ? "border-[#77736d] shadow-md" : "border-[#d9d5ce] hover:border-[#aaa49a]"}`}
+                      >
+                        <img
+                          src={SHOE_IMAGE}
+                          alt={`Shoe ${shoe.shoeId}`}
+                          width={1280}
+                          height={1280}
+                          loading="eager"
+                          decoding="async"
+                          className="aspect-square w-full object-contain transition-transform duration-200 group-hover:scale-105"
+                        />
+                        <span className="mt-1 block text-center text-[8px] font-semibold uppercase tracking-[0.12em] text-[#77736d] sm:text-[9px]">
+                          Shoe {String(shoe.shoeId).padStart(2, "0")}
+                        </span>
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+                <div className="mt-3 flex min-h-10 items-center justify-center border-t border-[#d9d5ce] px-2 pt-2 text-center">
+                  {revealedLoginShoeId === null ? (
+                    <p className="text-[9px] uppercase tracking-[0.14em] text-[#77736d]">Tap a shoe to reveal its message</p>
+                  ) : (
+                    <p role="status" className="text-xs font-medium text-[#34312d] sm:text-sm">
+                      {SHOE_MESSAGES.find((shoe) => shoe.shoeId === revealedLoginShoeId)?.text}
+                    </p>
+                  )}
+                </div>
               </div>
               <div className="mt-2 flex w-full flex-wrap items-center justify-between gap-x-4 gap-y-1 border-t border-[#d9d5ce] pt-3 text-[9px] font-medium uppercase tracking-[0.16em] text-[#77736d] sm:mt-4 sm:pt-4 sm:text-[10px]">
                 <span>Everyday essentials</span>
