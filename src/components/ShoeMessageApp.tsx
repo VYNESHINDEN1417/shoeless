@@ -154,7 +154,7 @@ export function ShoeMessageApp() {
   const [loginStatus, setLoginStatus] = useState("");
   const [senderId, setSenderId] = useState("");
   const [activeAccount, setActiveAccount] = useState("");
-  const [partnerStatus, setPartnerStatus] = useState("Not active recently");
+  const [partnerStatus, setPartnerStatus] = useState("Checking...");
   const [completedIconClicks, setCompletedIconClicks] = useState(0);
   const [messages, setMessages] = useState<ShoeMessageRow[]>([]);
   const [reply, setReply] = useState("");
@@ -179,32 +179,30 @@ export function ShoeMessageApp() {
   }, []);
 
   useEffect(() => {
-    if (screen !== "conversation" || !senderId || !activeAccount) return;
+    // Presence must stay connected on both the catalogue and conversation screens.
+    // Otherwise a partner browsing the catalogue incorrectly appears offline.
+    if (screen === "login" || !senderId || !activeAccount) return;
 
     const partnerAccount = activeAccount === "042521" ? "222222" : "042521";
-    const lastSeenKey = `shoeshoe-last-seen-${partnerAccount}`;
-    let partnerWasOnline = false;
     let active = true;
+    setPartnerStatus("Checking...");
     const channel = supabase
-      .channel("shoe-presence", { config: { presence: { key: senderId } } })
+      .channel("shoe-presence", { config: { presence: { key: activeAccount } } })
       .on("presence", { event: "sync" }, () => {
         if (!active) return;
         const entries = Object.values(channel.presenceState()).flat() as Array<{ account_id?: string }>;
         const partnerOnline = entries.some((entry) => entry.account_id === partnerAccount);
-        if (partnerOnline) {
-          partnerWasOnline = true;
-          window.localStorage.setItem(lastSeenKey, new Date().toISOString());
-          setPartnerStatus("Active now");
-        } else {
-          if (partnerWasOnline) window.localStorage.setItem(lastSeenKey, new Date().toISOString());
-          partnerWasOnline = false;
-          const lastSeen = window.localStorage.getItem(lastSeenKey);
-          setPartnerStatus(lastSeen ? `Active ${formatRelativeTime(lastSeen)}` : "Not active recently");
-        }
+        setPartnerStatus(partnerOnline ? "Active now" : "Not active");
       })
       .subscribe((status) => {
         if (status === "SUBSCRIBED") {
-          void channel.track({ account_id: activeAccount, sender_id: senderId, online_at: new Date().toISOString() });
+          void channel.track({
+            account_id: activeAccount,
+            sender_id: senderId,
+            online_at: new Date().toISOString(),
+          });
+        } else if (status === "CHANNEL_ERROR" || status === "TIMED_OUT" || status === "CLOSED") {
+          if (active) setPartnerStatus("Status unavailable");
         }
       });
 
@@ -212,7 +210,7 @@ export function ShoeMessageApp() {
       active = false;
       void supabase.removeChannel(channel);
     };
-  }, [screen, senderId, activeAccount]);
+  }, [screen === "login", senderId, activeAccount]);
 
   useEffect(() => {
     if (!selectedImage) {
