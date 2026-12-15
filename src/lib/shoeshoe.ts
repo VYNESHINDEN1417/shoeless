@@ -1,4 +1,5 @@
 export const ACCESS_ID = "042521";
+export const SECOND_ACCESS_ID = "222222";
 export const REVEAL_AFTER_CLICKS = 6;
 
 export const SHOE_MESSAGES = [
@@ -13,7 +14,7 @@ export const SHOE_MESSAGES = [
 ] as const;
 
 export function isAllowedUsername(value: string) {
-  return value === ACCESS_ID;
+  return value === ACCESS_ID || value === SECOND_ACCESS_ID;
 }
 
 export function advanceRevealClick(completedClicks: number) {

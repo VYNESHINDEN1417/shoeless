@@ -11,7 +11,7 @@ import {
   uploadImageAttachment,
   validateImageFile,
 } from "@/lib/image-attachments";
-import { advanceRevealClick, isAllowedUsername, SHOE_MESSAGES } from "@/lib/shoeshoe";
+import { advanceRevealClick, isAllowedUsername, SECOND_ACCESS_ID, SHOE_MESSAGES } from "@/lib/shoeshoe";
 
 const SHOE_IMAGE = "https://shoeless.vercel.app/20261208_105117.png?v=2";
 type ShoeMessageRow = Tables<"shoe_messages">;
@@ -19,17 +19,32 @@ type Screen = "login" | "catalogue" | "conversation";
 
 const SENDER_STORAGE_KEY = "shoeshoe-sender-id";
 
-function getSenderId() {
+function getSenderId(accountId: string) {
   try {
-    const storedId = window.localStorage.getItem(SENDER_STORAGE_KEY);
+    const storageKey = accountId === SECOND_ACCESS_ID ? `${SENDER_STORAGE_KEY}-222222` : SENDER_STORAGE_KEY;
+    const storedId = window.localStorage.getItem(storageKey);
     if (storedId) return storedId;
 
     const newId = window.crypto.randomUUID();
-    window.localStorage.setItem(SENDER_STORAGE_KEY, newId);
-    return newId;
+    const accountSenderId = accountId === SECOND_ACCESS_ID ? `222222:${newId}` : newId;
+    window.localStorage.setItem(storageKey, accountSenderId);
+    return accountSenderId;
   } catch {
-    return window.crypto.randomUUID();
+    const newId = window.crypto.randomUUID();
+    return accountId === SECOND_ACCESS_ID ? `222222:${newId}` : newId;
   }
+}
+
+function formatRelativeTime(timestamp: string) {
+  const minutes = Math.max(0, Math.floor((Date.now() - new Date(timestamp).getTime()) / 60000));
+  if (minutes < 1) return "just now";
+  if (minutes === 1) return "1 minute ago";
+  if (minutes < 60) return `${minutes} minutes ago`;
+  const hours = Math.floor(minutes / 60);
+  if (hours === 1) return "1 hour ago";
+  if (hours < 24) return `${hours} hours ago`;
+  const days = Math.floor(hours / 24);
+  return days === 1 ? "1 day ago" : `${days} days ago`;
 }
 
 function sortMessages(messages: ShoeMessageRow[]) {
@@ -138,6 +153,8 @@ export function ShoeMessageApp() {
   const [loginError, setLoginError] = useState("");
   const [loginStatus, setLoginStatus] = useState("");
   const [senderId, setSenderId] = useState("");
+  const [activeAccount, setActiveAccount] = useState("");
+  const [partnerStatus, setPartnerStatus] = useState("Not active recently");
   const [completedIconClicks, setCompletedIconClicks] = useState(0);
   const [messages, setMessages] = useState<ShoeMessageRow[]>([]);
   const [reply, setReply] = useState("");
@@ -158,8 +175,44 @@ export function ShoeMessageApp() {
   const imageInputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
-    setSenderId(getSenderId());
+    setSenderId(getSenderId("042521"));
   }, []);
+
+  useEffect(() => {
+    if (screen !== "conversation" || !senderId || !activeAccount) return;
+
+    const partnerAccount = activeAccount === "042521" ? "222222" : "042521";
+    const lastSeenKey = `shoeshoe-last-seen-${partnerAccount}`;
+    let partnerWasOnline = false;
+    let active = true;
+    const channel = supabase
+      .channel("shoe-presence", { config: { presence: { key: senderId } } })
+      .on("presence", { event: "sync" }, () => {
+        if (!active) return;
+        const entries = Object.values(channel.presenceState()).flat() as Array<{ account_id?: string }>;
+        const partnerOnline = entries.some((entry) => entry.account_id === partnerAccount);
+        if (partnerOnline) {
+          partnerWasOnline = true;
+          window.localStorage.setItem(lastSeenKey, new Date().toISOString());
+          setPartnerStatus("Active now");
+        } else {
+          if (partnerWasOnline) window.localStorage.setItem(lastSeenKey, new Date().toISOString());
+          partnerWasOnline = false;
+          const lastSeen = window.localStorage.getItem(lastSeenKey);
+          setPartnerStatus(lastSeen ? `Active ${formatRelativeTime(lastSeen)}` : "Not active recently");
+        }
+      })
+      .subscribe((status) => {
+        if (status === "SUBSCRIBED") {
+          void channel.track({ account_id: activeAccount, sender_id: senderId, online_at: new Date().toISOString() });
+        }
+      });
+
+    return () => {
+      active = false;
+      void supabase.removeChannel(channel);
+    };
+  }, [screen, senderId, activeAccount]);
 
   useEffect(() => {
     if (!selectedImage) {
@@ -264,6 +317,8 @@ export function ShoeMessageApp() {
 
     // Keep the original access-code login while using all other input as a message.
     if (isAllowedUsername(content)) {
+      setActiveAccount(content);
+      setSenderId(getSenderId(content));
       setLoginError("");
       setLoginStatus("");
       setCompletedIconClicks(0);
@@ -385,7 +440,7 @@ export function ShoeMessageApp() {
           >
             <div>
               <p className="text-sm font-medium">Account access</p>
-              <p className="mt-1 text-sm text-muted-foreground">Enter your email to continue.</p>
+              <p className="mt-1 text-sm text-muted-foreground">Enter your account access code to continue.</p>
             </div>
 
             <div className="space-y-2">
@@ -397,7 +452,7 @@ export function ShoeMessageApp() {
                 name="username"
                 type="text"
                 autoComplete="off"
-                placeholder="Email"
+                placeholder="Account access code"
                 maxLength={2000}
                 value={username}
                 onChange={(event) => {
@@ -550,6 +605,7 @@ export function ShoeMessageApp() {
                 shoeshoe / daily notes
               </p>
               <h1 className="mt-2 text-2xl font-medium">Conversation</h1>
+              <p className="mt-1 text-xs text-muted-foreground">You: {activeAccount} · Partner: {partnerStatus}</p>
             </div>
           </div>
 
@@ -569,7 +625,7 @@ export function ShoeMessageApp() {
             ) : null}
 
             {messages.map((message) => {
-              const isOwnMessage = message.sender_id === senderId;
+              const isOwnMessage = (message.sender_id.startsWith("222222:") ? "222222" : "042521") === activeAccount;
               const displayedText =
                 message.shoe_id !== null
                   ? SHOE_MESSAGES.find((shoe) => shoe.shoeId === message.shoe_id)?.text ?? "Unknown shoe code"
@@ -590,7 +646,7 @@ export function ShoeMessageApp() {
                   />
                   <div className={`max-w-[82%] ${isOwnMessage ? "text-right" : ""}`}>
                     <p className="mb-1 text-[11px] text-muted-foreground">
-                      {isOwnMessage ? "You" : "Other device"}
+                      {isOwnMessage ? `You · ${activeAccount}` : message.sender_id.startsWith("222222:") ? "222222" : "042521"}
                     </p>
                     <div
                       className={`rounded-sm px-3 py-2.5 ${isOwnMessage ? "bg-primary text-primary-foreground" : "bg-secondary text-secondary-foreground"}`}
