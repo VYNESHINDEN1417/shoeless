@@ -625,7 +625,7 @@ export function ShoeMessageApp() {
             ) : null}
 
             {messages.map((message) => {
-              const isOwnMessage = message.sender_id === senderId;
+              const isOwnMessage = (message.sender_id.startsWith("222222:") ? "222222" : "042521") === activeAccount;
               const displayedText =
                 message.shoe_id !== null
                   ? SHOE_MESSAGES.find((shoe) => shoe.shoeId === message.shoe_id)?.text ?? "Unknown shoe code"
