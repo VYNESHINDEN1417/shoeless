@@ -35,18 +35,6 @@ function getSenderId(accountId: string) {
   }
 }
 
-function formatRelativeTime(timestamp: string) {
-  const minutes = Math.max(0, Math.floor((Date.now() - new Date(timestamp).getTime()) / 60000));
-  if (minutes < 1) return "just now";
-  if (minutes === 1) return "1 minute ago";
-  if (minutes < 60) return `${minutes} minutes ago`;
-  const hours = Math.floor(minutes / 60);
-  if (hours === 1) return "1 hour ago";
-  if (hours < 24) return `${hours} hours ago`;
-  const days = Math.floor(hours / 24);
-  return days === 1 ? "1 day ago" : `${days} days ago`;
-}
-
 function sortMessages(messages: ShoeMessageRow[]) {
   return [...messages].sort((left, right) => {
     const byTime = new Date(left.created_at).getTime() - new Date(right.created_at).getTime();
@@ -59,6 +47,20 @@ function mergeMessages(existing: ShoeMessageRow[], incoming: ShoeMessageRow[]) {
   for (const message of existing) rows.set(message.id, message);
   for (const message of incoming) rows.set(message.id, message);
   return sortMessages(Array.from(rows.values()));
+}
+
+function formatLastSeen(lastSeen: string | null) {
+  if (!lastSeen) return "Never active";
+  const timestamp = new Date(lastSeen).getTime();
+  if (!Number.isFinite(timestamp)) return "Status unavailable";
+  const elapsedMinutes = Math.max(0, Math.floor((Date.now() - timestamp) / 60000));
+  if (elapsedMinutes < 1) return "Active just now";
+  if (elapsedMinutes < 60) return `Active ${elapsedMinutes} ${elapsedMinutes === 1 ? "minute" : "minutes"} ago`;
+  const elapsedHours = Math.floor(elapsedMinutes / 60);
+  if (elapsedHours < 24) return `Active ${elapsedHours} ${elapsedHours === 1 ? "hour" : "hours"} ago`;
+  const elapsedDays = Math.floor(elapsedHours / 24);
+  if (elapsedDays === 1) return "Active yesterday";
+  return `Active ${elapsedDays} days ago`;
 }
 
 function formatTime(createdAt: string) {
@@ -154,7 +156,7 @@ export function ShoeMessageApp() {
   const [loginStatus, setLoginStatus] = useState("");
   const [senderId, setSenderId] = useState("");
   const [activeAccount, setActiveAccount] = useState("");
-  const [partnerStatus, setPartnerStatus] = useState("Not active recently");
+  const [partnerStatus, setPartnerStatus] = useState("Checking...");
   const [completedIconClicks, setCompletedIconClicks] = useState(0);
   const [messages, setMessages] = useState<ShoeMessageRow[]>([]);
   const [reply, setReply] = useState("");
@@ -179,37 +181,75 @@ export function ShoeMessageApp() {
   }, []);
 
   useEffect(() => {
-    if (screen !== "conversation" || !senderId || !activeAccount) return;
+    // Persist last-seen independently of Realtime Presence. This survives app closure
+    // and is shared between devices through the database.
+    if (screen === "login" || !senderId || !activeAccount) return;
 
     const partnerAccount = activeAccount === "042521" ? "222222" : "042521";
-    const lastSeenKey = `shoeshoe-last-seen-${partnerAccount}`;
-    let partnerWasOnline = false;
     let active = true;
+    let partnerOnline = false;
+    setPartnerStatus("Checking...");
+
+    const writeLastSeen = async () => {
+      const { error } = await supabase.from("shoe_presence").upsert(
+        { account_id: activeAccount, last_seen: new Date().toISOString() },
+        { onConflict: "account_id" },
+      );
+      if (error && active) setPartnerStatus("Status unavailable");
+    };
+
+    const refreshPartnerStatus = async () => {
+      const { data, error } = await supabase
+        .from("shoe_presence")
+        .select("last_seen")
+        .eq("account_id", partnerAccount)
+        .maybeSingle();
+      if (!active || partnerOnline) return;
+      if (error) {
+        setPartnerStatus("Status unavailable");
+      } else {
+        setPartnerStatus(formatLastSeen(data?.last_seen ?? null));
+      }
+    };
+
     const channel = supabase
-      .channel("shoe-presence", { config: { presence: { key: senderId } } })
+      .channel("shoe-presence", { config: { presence: { key: activeAccount } } })
       .on("presence", { event: "sync" }, () => {
         if (!active) return;
         const entries = Object.values(channel.presenceState()).flat() as Array<{ account_id?: string }>;
-        const partnerOnline = entries.some((entry) => entry.account_id === partnerAccount);
-        if (partnerOnline) {
-          partnerWasOnline = true;
-          window.localStorage.setItem(lastSeenKey, new Date().toISOString());
-          setPartnerStatus("Active now");
-        } else {
-          if (partnerWasOnline) window.localStorage.setItem(lastSeenKey, new Date().toISOString());
-          partnerWasOnline = false;
-          const lastSeen = window.localStorage.getItem(lastSeenKey);
-          setPartnerStatus(lastSeen ? `Active ${formatRelativeTime(lastSeen)}` : "Not active recently");
-        }
+        partnerOnline = entries.some((entry) => entry.account_id === partnerAccount);
+        if (partnerOnline) setPartnerStatus("Active now");
+        else void refreshPartnerStatus();
       })
       .subscribe((status) => {
         if (status === "SUBSCRIBED") {
-          void channel.track({ account_id: activeAccount, sender_id: senderId, online_at: new Date().toISOString() });
+          void channel.track({ account_id: activeAccount, sender_id: senderId });
+          void writeLastSeen();
+        } else if (status === "CHANNEL_ERROR" || status === "TIMED_OUT" || status === "CLOSED") {
+          if (active) setPartnerStatus("Status unavailable");
         }
       });
 
+    void refreshPartnerStatus();
+    const heartbeat = window.setInterval(() => {
+      if (document.visibilityState === "visible") void writeLastSeen();
+      void refreshPartnerStatus();
+    }, 30000);
+    const handleVisibility = () => {
+      if (document.visibilityState === "visible") {
+        void writeLastSeen();
+        void refreshPartnerStatus();
+      }
+    };
+    const handlePageHide = () => { void writeLastSeen(); };
+    document.addEventListener("visibilitychange", handleVisibility);
+    window.addEventListener("pagehide", handlePageHide);
+
     return () => {
       active = false;
+      window.clearInterval(heartbeat);
+      document.removeEventListener("visibilitychange", handleVisibility);
+      window.removeEventListener("pagehide", handlePageHide);
       void supabase.removeChannel(channel);
     };
   }, [screen, senderId, activeAccount]);
@@ -502,7 +542,7 @@ export function ShoeMessageApp() {
       <div className="min-h-screen bg-background text-foreground">
         <div className="mx-auto max-w-7xl px-4 sm:px-7 lg:px-10">
           <header className="flex h-16 items-center justify-between border-b border-border">
-            <span className="text-lg font-semibold lowercase tracking-normal">shoeshoe</span>
+            <div className="min-w-0"><span className="text-lg font-semibold lowercase tracking-normal">shoeshoe</span><p className="text-[10px] text-muted-foreground">{partnerStatus}</p></div>
             <Button
               type="button"
               variant="ghost"
