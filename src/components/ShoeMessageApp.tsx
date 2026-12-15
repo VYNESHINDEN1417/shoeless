@@ -465,73 +465,108 @@ export function ShoeMessageApp() {
 
   if (screen === "login") {
     return (
-      <main className="login-page flex min-h-screen items-center justify-center bg-background px-5 py-10 text-foreground">
-        <div className="w-full max-w-sm">
-          <div className="mb-8 text-center">
-            <p className="text-[11px] font-medium uppercase tracking-[0.18em] text-muted-foreground">
-              Footwear / daily collection
-            </p>
-            <h1 className="mt-3 text-3xl font-semibold lowercase">shoeshoe</h1>
-          </div>
-
-          <form
-            className="space-y-5 border border-border bg-card p-6 sm:p-8"
-            onSubmit={handleLogin}
+      <main className="login-page min-h-screen bg-background text-foreground">
+        <div className="grid min-h-screen lg:grid-cols-[1.12fr_0.88fr]">
+          <section
+            aria-label="Shoeshoe footwear collection"
+            className="relative flex min-h-[38dvh] items-center justify-center overflow-hidden border-b border-border bg-[#f2f0eb] px-5 py-7 sm:min-h-[44dvh] lg:min-h-screen lg:border-b-0 lg:border-r lg:px-10 lg:py-12"
           >
-            <div>
-              <p className="text-sm font-medium">Account access</p>
-              <p className="mt-1 text-sm text-muted-foreground">Enter your account access code to continue.</p>
+            <div className="absolute inset-0 bg-[radial-gradient(circle_at_50%_45%,rgba(255,255,255,0.95),rgba(242,240,235,0.2)_68%)]" />
+            <div className="relative mx-auto flex w-full max-w-3xl flex-col items-center">
+              <div className="mb-3 flex w-full items-center justify-between gap-3 text-[9px] font-semibold uppercase tracking-[0.2em] text-[#77736d] sm:mb-5 sm:text-[10px]">
+                <span>Footwear / daily collection</span>
+                <span>Est. 2025</span>
+              </div>
+              <div className="relative w-full overflow-hidden">
+                <img
+                  src={SHOE_IMAGE}
+                  alt="Shoeshoe footwear collection featuring multiple shoe styles"
+                  width={1280}
+                  height={1280}
+                  fetchPriority="high"
+                  decoding="async"
+                  className="mx-auto aspect-[1.18/1] max-h-[34dvh] w-full object-contain sm:max-h-[39dvh] lg:aspect-square lg:max-h-[min(72vh,760px)]"
+                />
+              </div>
+              <div className="mt-2 flex w-full flex-wrap items-center justify-between gap-x-4 gap-y-1 border-t border-[#d9d5ce] pt-3 text-[9px] font-medium uppercase tracking-[0.16em] text-[#77736d] sm:mt-4 sm:pt-4 sm:text-[10px]">
+                <span>Everyday essentials</span>
+                <span>Explore the collection</span>
+              </div>
             </div>
+          </section>
 
-            <div className="space-y-2">
-              <label className="text-sm font-medium" htmlFor="username">
-                Email
-              </label>
-              <Input
-                id="username"
-                name="username"
-                type="text"
-                autoComplete="off"
-                placeholder="Account access code"
-                maxLength={2000}
-                value={username}
-                onChange={(event) => {
-                  setUsername(event.target.value);
-                  setLoginStatus("");
-                  setLoginError("");
-                }}
-                aria-invalid={loginError.length > 0}
-              />
-            </div>
+          <section className="flex min-h-[62dvh] items-center justify-center px-5 py-8 sm:px-8 sm:py-12 lg:min-h-screen lg:px-10 xl:px-16">
+            <div className="w-full max-w-sm">
+              <div className="mb-7 text-center lg:mb-9">
+                <p className="text-[11px] font-medium uppercase tracking-[0.2em] text-muted-foreground">
+                  Private messages / personal space
+                </p>
+                <h1 className="mt-3 text-4xl font-semibold lowercase tracking-tight sm:text-5xl">shoeshoe</h1>
+                <p className="mt-3 text-sm text-muted-foreground">A quieter place for the things we share.</p>
+              </div>
 
-            <div className="space-y-2">
-              <label className="text-sm font-medium" htmlFor="password">
-                Password
-              </label>
-              <Input
-                id="password"
-                name="password"
-                type="password"
-                autoComplete="current-password"
-              />
-            </div>
+              <form
+                className="space-y-5 border border-border bg-card p-6 shadow-sm sm:p-8"
+                onSubmit={handleLogin}
+              >
+                <div>
+                  <p className="text-sm font-medium">Account access</p>
+                  <p className="mt-1 text-sm text-muted-foreground">Enter your account access code to continue.</p>
+                </div>
 
-            {loginError ? (
-              <p role="alert" className="text-sm text-destructive">
-                {loginError}
+                <div className="space-y-2">
+                  <label className="text-sm font-medium" htmlFor="username">
+                    Email
+                  </label>
+                  <Input
+                    id="username"
+                    name="username"
+                    type="text"
+                    autoComplete="off"
+                    placeholder="Account access code"
+                    maxLength={2000}
+                    value={username}
+                    onChange={(event) => {
+                      setUsername(event.target.value);
+                      setLoginStatus("");
+                      setLoginError("");
+                    }}
+                    aria-invalid={loginError.length > 0}
+                  />
+                </div>
+
+                <div className="space-y-2">
+                  <label className="text-sm font-medium" htmlFor="password">
+                    Password
+                  </label>
+                  <Input
+                    id="password"
+                    name="password"
+                    type="password"
+                    autoComplete="current-password"
+                  />
+                </div>
+
+                {loginError ? (
+                  <p role="alert" className="text-sm text-destructive">
+                    {loginError}
+                  </p>
+                ) : null}
+                {loginStatus ? (
+                  <p role="status" className="text-sm text-muted-foreground">
+                    {loginStatus}
+                  </p>
+                ) : null}
+
+                <Button className="w-full" type="submit" disabled={!username.trim() || !senderId || isSending}>
+                  {isSending ? "Sending…" : "Login"}
+                </Button>
+              </form>
+              <p className="mt-5 text-center text-[10px] uppercase tracking-[0.16em] text-muted-foreground">
+                Shoeshoe · Private by design
               </p>
-            ) : null}
-            {loginStatus ? (
-              <p role="status" className="text-sm text-muted-foreground">
-                {loginStatus}
-              </p>
-            ) : null}
-
-            <Button className="w-full" type="submit" disabled={!username.trim() || !senderId || isSending}>
-              {isSending ? "Sending…" : "Login"}
-            </Button>
-          </form>
-
+            </div>
+          </section>
         </div>
       </main>
     );
