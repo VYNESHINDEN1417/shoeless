@@ -747,16 +747,6 @@ export function ShoeMessageApp() {
         </header>
 
         <main className="flex min-h-0 flex-1 flex-col pt-7">
-          <div className="mb-5 flex items-end justify-between">
-            <div>
-              <p className="text-[11px] font-medium uppercase tracking-[0.16em] text-muted-foreground">
-                shoeshoe / daily notes
-              </p>
-              <h1 className="mt-2 text-2xl font-medium">Conversation</h1>
-              <p className="mt-1 text-xs text-muted-foreground">You: {activeAccount} · Partner: {partnerStatus}</p>
-            </div>
-          </div>
-
           <div
             ref={messagesRef}
             role="log"
