@@ -752,14 +752,10 @@ export function ShoeMessageApp() {
             role="log"
             aria-label="Conversation messages"
             aria-live="polite"
-            className="flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto overscroll-contain border-y border-border py-5"
+            className={`flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto overscroll-contain ${messages.length > 0 ? "border-y border-border py-5" : ""}`}
           >
             {loadingMessages && messages.length === 0 ? (
               <p className="m-auto text-sm text-muted-foreground">Loading conversation…</p>
-            ) : null}
-
-            {!loadingMessages && messages.length === 0 && !conversationError ? (
-              <p className="m-auto text-sm text-muted-foreground">No messages yet.</p>
             ) : null}
 
             {messages.map((message, index) => {
