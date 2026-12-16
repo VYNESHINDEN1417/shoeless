@@ -747,6 +747,7 @@ export function ShoeMessageApp() {
         </header>
 
         <main className="flex min-h-0 flex-1 flex-col pt-7">
+          {(messages.length > 0 || loadingMessages || conversationError) ? (
           <div
             ref={messagesRef}
             role="log"
@@ -830,6 +831,7 @@ export function ShoeMessageApp() {
               </div>
             ) : null}
           </div>
+          ) : null}
 
           <form
             className="space-y-2 py-4"
