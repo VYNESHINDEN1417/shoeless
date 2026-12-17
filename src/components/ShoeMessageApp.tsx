@@ -231,8 +231,7 @@ export function ShoeMessageApp() {
   useEffect(() => {
     // Persist last-seen independently of Realtime Presence. This survives app closure
     // and is shared between devices through the database.
-    // Only mark the account as read while the actual conversation is open.
-    if (screen !== "conversation" || !senderId || !activeAccount) return;
+    if (screen === "login" || !senderId || !activeAccount) return;
 
     const partnerAccount = activeAccount === "042521" ? "222222" : "042521";
     let active = true;
@@ -240,6 +239,8 @@ export function ShoeMessageApp() {
     setPartnerStatus("Checking...");
 
     const writeLastSeen = async () => {
+      // The presence row doubles as a persistent read cursor, so only advance it in the conversation.
+      if (screen !== "conversation") return;
       const { error } = await supabase.from("shoe_presence").upsert(
         { account_id: activeAccount, last_seen: new Date().toISOString() },
         { onConflict: "account_id" },
