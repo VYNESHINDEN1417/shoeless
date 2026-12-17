@@ -286,10 +286,10 @@ export function ShoeMessageApp() {
     void refreshPartnerStatus();
     const heartbeat = window.setInterval(() => {
       if (document.visibilityState === "visible") void writeLastSeen();
-    }, 30000);
+    }, screen === "conversation" ? 3000 : 30000);
     const readReceiptRefresh = window.setInterval(() => {
       void refreshPartnerStatus();
-    }, 5000);
+    }, screen === "conversation" ? 2000 : 10000);
     const handleVisibility = () => {
       if (document.visibilityState === "visible") {
         void writeLastSeen();
@@ -320,6 +320,17 @@ export function ShoeMessageApp() {
     setPreviewUrl(url);
     return () => URL.revokeObjectURL(url);
   }, [selectedImage]);
+
+  // Advance the persistent read cursor as soon as the conversation receives or loads messages.
+  // The heartbeat above then keeps it current while the conversation remains open.
+  useEffect(() => {
+    if (screen !== "conversation" || !senderId || !activeAccount || document.visibilityState !== "visible") return;
+
+    void supabase.from("shoe_presence").upsert(
+      { account_id: activeAccount, last_seen: new Date().toISOString() },
+      { onConflict: "account_id" },
+    );
+  }, [screen, senderId, activeAccount, messages.length]);
 
   useEffect(() => {
     if (screen !== "conversation" || senderId.length === 0) return;
