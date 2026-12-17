@@ -179,6 +179,7 @@ export function ShoeMessageApp() {
   const [senderId, setSenderId] = useState("");
   const [activeAccount, setActiveAccount] = useState("");
   const [partnerStatus, setPartnerStatus] = useState("Checking...");
+  const [partnerLastSeen, setPartnerLastSeen] = useState<string | null>(null);
   const [completedIconClicks, setCompletedIconClicks] = useState(0);
   const [messages, setMessages] = useState<ShoeMessageRow[]>([]);
   const [reply, setReply] = useState("");
@@ -230,7 +231,8 @@ export function ShoeMessageApp() {
   useEffect(() => {
     // Persist last-seen independently of Realtime Presence. This survives app closure
     // and is shared between devices through the database.
-    if (screen === "login" || !senderId || !activeAccount) return;
+    // Only mark the account as read while the actual conversation is open.
+    if (screen !== "conversation" || !senderId || !activeAccount) return;
 
     const partnerAccount = activeAccount === "042521" ? "222222" : "042521";
     let active = true;
@@ -251,11 +253,14 @@ export function ShoeMessageApp() {
         .select("last_seen")
         .eq("account_id", partnerAccount)
         .maybeSingle();
-      if (!active || partnerOnline) return;
+      if (!active) return;
       if (error) {
-        setPartnerStatus("Status unavailable");
+        setPartnerLastSeen(null);
+        if (!partnerOnline) setPartnerStatus("Status unavailable");
       } else {
-        setPartnerStatus(formatLastSeen(data?.last_seen ?? null));
+        const lastSeen = data?.last_seen ?? null;
+        setPartnerLastSeen(lastSeen);
+        if (!partnerOnline) setPartnerStatus(formatLastSeen(lastSeen));
       }
     };
 
@@ -280,8 +285,10 @@ export function ShoeMessageApp() {
     void refreshPartnerStatus();
     const heartbeat = window.setInterval(() => {
       if (document.visibilityState === "visible") void writeLastSeen();
-      void refreshPartnerStatus();
     }, 30000);
+    const readReceiptRefresh = window.setInterval(() => {
+      void refreshPartnerStatus();
+    }, 5000);
     const handleVisibility = () => {
       if (document.visibilityState === "visible") {
         void writeLastSeen();
@@ -295,6 +302,7 @@ export function ShoeMessageApp() {
     return () => {
       active = false;
       window.clearInterval(heartbeat);
+      window.clearInterval(readReceiptRefresh);
       document.removeEventListener("visibilitychange", handleVisibility);
       window.removeEventListener("pagehide", handlePageHide);
       void supabase.removeChannel(channel);
@@ -509,6 +517,15 @@ export function ShoeMessageApp() {
       setConversationError("Your message could not be sent. Please try again.");
     }
   }
+
+  const partnerReadTimestamp = partnerLastSeen ? new Date(partnerLastSeen).getTime() : Number.NaN;
+  const lastSeenMessageId = messages.reduce<string | null>((lastSeenId, message) => {
+    const messageAccount = message.sender_id.startsWith("222222:") ? "222222" : "042521";
+    return messageAccount === activeAccount && Number.isFinite(partnerReadTimestamp) &&
+      new Date(message.created_at).getTime() <= partnerReadTimestamp
+      ? message.id
+      : lastSeenId;
+  }, null);
 
   if (screen === "login") {
     return (
@@ -809,6 +826,11 @@ export function ShoeMessageApp() {
                         {formatTime(message.created_at)}
                       </time>
                     </div>
+                    {isOwnMessage && message.id === lastSeenMessageId && partnerLastSeen ? (
+                      <p className="mt-1 text-[10px] text-muted-foreground">
+                        Seen {formatTime(partnerLastSeen)}
+                      </p>
+                    ) : null}
                   </div>
                   </article>
                 </div>
