@@ -1127,6 +1127,14 @@ export function ShoeMessageApp() {
               <span className="font-medium">{conversationPartnerName}</span>
             </div>
             <div className="flex items-center justify-between gap-4">
+              <span className="text-muted-foreground">Last active</span>
+              <span className="font-medium">{partnerStatus}</span>
+            </div>
+            <div className="flex items-center justify-between gap-4">
+              <span className="text-muted-foreground">Connection</span>
+              <span className="font-medium capitalize">{realtimeStatus}</span>
+            </div>
+            <div className="flex items-center justify-between gap-4">
               <span className="text-muted-foreground">Conversation data size</span>
               <span className="font-medium tabular-nums">{formattedConversationSize}</span>
             </div>
