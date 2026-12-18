@@ -595,8 +595,11 @@ export function ShoeMessageApp() {
   }
 
   async function deleteImageMessage(message: ShoeMessageRow) {
-    if (!message.attachment_path || !senderId || message.sender_id !== senderId) return;
+    if (!message.attachment_path || !senderId) return;
     setConversationError("");
+
+    // Remove the Storage object while its message row still exists, because the
+    // Storage DELETE policy verifies that the object is referenced by this table.
     const { error: storageError } = await supabase.storage
       .from("shoe-attachments")
       .remove([message.attachment_path]);
@@ -605,15 +608,23 @@ export function ShoeMessageApp() {
       throw storageError;
     }
 
-    const { error: messageError } = await supabase
+    // PostgREST can return no error when RLS filters every row from a DELETE.
+    // Request the deleted row back so a zero-row delete cannot look successful.
+    const { data: deletedMessage, error: messageError } = await supabase
       .from("shoe_messages")
       .delete()
       .eq("id", message.id)
-      .eq("sender_id", senderId);
-    if (messageError) {
-      setConversationError(`The image file was removed, but its message could not be deleted: ${messageError.message}`);
-      throw messageError;
+      .select("id")
+      .maybeSingle();
+
+    if (messageError || !deletedMessage) {
+      const deletionError = messageError ?? new Error(
+        "The image file was removed, but the message row was not deleted. The permanent-deletion database migration may not be applied to the correct Supabase project."
+      );
+      setConversationError(`The image file was removed, but its message could not be deleted: ${deletionError.message}`);
+      throw deletionError;
     }
+
     setMessages((current) => current.filter((item) => item.id !== message.id));
   }
 
