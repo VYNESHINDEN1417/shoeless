@@ -418,9 +418,16 @@ export function ShoeMessageApp() {
     };
   }, [screen, senderId, reloadAttempt]);
 
+  const lastVisibleMessageIdRef = useRef<string | null>(null);
+
   useEffect(() => {
-    const container = messagesRef.current;
-    if (container) container.scrollTop = container.scrollHeight;
+    const lastVisibleMessage = [...messages].reverse().find((message) => !parseReactionEvent(message));
+    const nextLastVisibleMessageId = lastVisibleMessage?.id ?? null;
+    if (nextLastVisibleMessageId && nextLastVisibleMessageId !== lastVisibleMessageIdRef.current) {
+      const container = messagesRef.current;
+      if (container) container.scrollTop = container.scrollHeight;
+    }
+    lastVisibleMessageIdRef.current = nextLastVisibleMessageId;
   }, [messages]);
 
   async function insertMessage(content: string, shoeId: number | null, attachmentPath: string | null = null) {
