@@ -276,6 +276,16 @@ export function ShoeMessageApp() {
   const [selectedImage, setSelectedImage] = useState<File | null>(null);
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
   const [uploadedImagePath, setUploadedImagePath] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!selectedImage) {
+      setPreviewUrl(null);
+      return;
+    }
+    const objectUrl = URL.createObjectURL(selectedImage);
+    setPreviewUrl(objectUrl);
+    return () => URL.revokeObjectURL(objectUrl);
+  }, [selectedImage]);
   const [attachmentError, setAttachmentError] = useState("");
   const [isSending, setIsSending] = useState(false);
   const [loadingMessages, setLoadingMessages] = useState(false);
@@ -1113,6 +1123,7 @@ export function ShoeMessageApp() {
                   disabled={isSending}
                   onClick={() => {
                     setSelectedImage(null);
+                    setPreviewUrl(null);
                     setUploadedImagePath(null);
                     setAttachmentError("");
                   }}
