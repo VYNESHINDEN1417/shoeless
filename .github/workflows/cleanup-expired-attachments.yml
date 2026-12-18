@@ -39,31 +39,53 @@ jobs:
           const temporaryTtl = 3 * 60 * 60 * 1000;
           const stagingTtl = 60 * 60 * 1000;
 
-          const { data: objects, error } = await supabase
-            .schema("storage")
-            .from("objects")
-            .select("name, created_at")
-            .eq("bucket_id", bucket)
-            .like("name", "temporary%");
-
-          if (error) throw error;
-
-          const expired = (objects ?? []).filter(({ name, created_at }) => {
-            const temporary = name.match(/^temporary\/(\d+)-[0-9a-f-]{36}\.(jpg|png|webp)$/i);
-            if (temporary) return now >= Number(temporary[1]) + temporaryTtl;
-            if (name.startsWith("temporary-staging/")) {
-              return now >= new Date(created_at).getTime() + stagingTtl;
+          async function listAll(prefix) {
+            const all = [];
+            for (let offset = 0; ; offset += 100) {
+              const { data, error } = await supabase.storage
+                .from(bucket)
+                .list(prefix, {
+                  limit: 100,
+                  offset,
+                  sortBy: { column: "name", order: "asc" },
+                });
+              if (error) throw error;
+              const files = (data ?? []).filter((item) => item.id);
+              all.push(...files);
+              if (!data || data.length < 100) break;
             }
-            return false;
-          }).map(({ name }) => name);
+            return all;
+          }
 
+          const [temporary, staging] = await Promise.all([
+            listAll("temporary"),
+            listAll("temporary-staging"),
+          ]);
+
+          const expiredFinal = temporary
+            .filter(({ name }) => {
+              const match = name.match(/^(\\d+)-[0-9a-f-]{36}\\.(jpg|png|webp)$/i);
+              return match && now >= Number(match[1]) + temporaryTtl;
+            })
+            .map(({ name }) => `temporary/${name}`);
+
+          const expiredStaging = staging
+            .filter(({ created_at }) => {
+              const uploadedAt = created_at ? new Date(created_at).getTime() : NaN;
+              return Number.isFinite(uploadedAt) && now >= uploadedAt + stagingTtl;
+            })
+            .map(({ name }) => `temporary-staging/${name}`);
+
+          const expired = [...expiredFinal, ...expiredStaging];
           if (expired.length === 0) {
             console.log("No expired temporary images.");
             process.exit(0);
           }
 
-          const { data: removed, error: removeError } = await supabase
-            .storage.from(bucket).remove(expired);
-          if (removeError) throw removeError;
-          console.log(`Deleted ${removed?.length ?? expired.length} expired temporary image(s).`);
+          for (let index = 0; index < expired.length; index += 100) {
+            const batch = expired.slice(index, index + 100);
+            const { data, error } = await supabase.storage.from(bucket).remove(batch);
+            if (error) throw error;
+            console.log(`Deleted ${data?.length ?? batch.length} expired image(s).`);
+          }
           NODE
