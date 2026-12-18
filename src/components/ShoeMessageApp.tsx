@@ -419,16 +419,22 @@ export function ShoeMessageApp() {
   }, [screen, senderId, reloadAttempt]);
 
   const lastVisibleMessageIdRef = useRef<string | null>(null);
+  const previousScreenRef = useRef<Screen | null>(null);
 
   useEffect(() => {
     const lastVisibleMessage = [...messages].reverse().find((message) => !parseReactionEvent(message));
     const nextLastVisibleMessageId = lastVisibleMessage?.id ?? null;
-    if (nextLastVisibleMessageId && nextLastVisibleMessageId !== lastVisibleMessageIdRef.current) {
+    const enteringConversation = screen === "conversation" && previousScreenRef.current !== "conversation";
+    if (
+      nextLastVisibleMessageId &&
+      (enteringConversation || nextLastVisibleMessageId !== lastVisibleMessageIdRef.current)
+    ) {
       const container = messagesRef.current;
       if (container) container.scrollTop = container.scrollHeight;
     }
     lastVisibleMessageIdRef.current = nextLastVisibleMessageId;
-  }, [messages]);
+    previousScreenRef.current = screen;
+  }, [messages, screen]);
 
   async function insertMessage(content: string, shoeId: number | null, attachmentPath: string | null = null) {
     if (!senderId) return false;
