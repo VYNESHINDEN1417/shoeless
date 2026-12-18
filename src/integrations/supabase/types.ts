@@ -47,6 +47,31 @@ export type Database = {
           shoe_id?: number | null
         }
         Relationships: []
+      },
+      shoe_message_reactions: {
+        Row: {
+          created_at: string
+          id: string
+          message_id: string
+          reaction: string
+          sender_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          id?: string
+          message_id: string
+          reaction?: string
+          sender_id: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          message_id?: string
+          reaction?: string
+          sender_id?: string
+        }
+        Relationships: []
       }
     }
     Views: {
