@@ -1178,7 +1178,7 @@ export function ShoeMessageApp() {
                 <span className="tabular-nums">{formatBytes(conversationSize.database_bytes)} · {formatBytes(conversationSize.attachment_bytes)}</span>
               </div>
             ) : null}
-            <p className="text-xs text-muted-foreground">Live Supabase size: database table, indexes and attachment metadata, plus the actual stored image bytes. Refreshes when the conversation changes and periodically while open.</p>
+            <p className="text-xs text-muted-foreground">Measures the shoe_messages table allocation (including indexes and TOAST) plus the stored bytes of images actually attached to conversation messages. Unreferenced bucket files and shared Supabase overhead are excluded.</p>
           </div>
         </DialogContent>
       </Dialog>
