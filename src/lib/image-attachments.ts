@@ -1,7 +1,9 @@
 import { supabase } from "@/integrations/supabase/client";
 
 export const IMAGE_ATTACHMENT_BUCKET = "shoe-attachments";
-export const MAX_IMAGE_BYTES = 10 * 1024 * 1024;
+// Supabase Storage's standard per-file limit is 50 MB unless the project
+// owner has configured a lower bucket/global limit.
+export const MAX_IMAGE_BYTES = 50 * 1024 * 1024;
 
 const MIME_TYPES = new Set(["image/jpeg", "image/png", "image/webp"]);
 const EXTENSIONS: Record<string, "jpg" | "png" | "webp"> = {
@@ -45,7 +47,7 @@ export function registerImageAttachmentProcessor(processor: ImageAttachmentProce
 
 export function validateImageFile(file: Pick<File, "type" | "size">) {
   if (!MIME_TYPES.has(file.type)) return "Choose a JPEG, PNG, or WebP image.";
-  if (file.size > MAX_IMAGE_BYTES) return "Images must be 10 MB or smaller.";
+  if (file.size > MAX_IMAGE_BYTES) return "Images must be 50 MB or smaller.";
   return null;
 }
 
@@ -54,17 +56,21 @@ export async function uploadImageAttachment(file: File) {
   if (validationError) throw new Error(validationError);
 
   const prepared = await activeProcessor.prepareUpload(file);
+  if (prepared.body.size > MAX_IMAGE_BYTES) {
+    throw new Error("Prepared images must be 50 MB or smaller.");
+  }
+
   const path = `${crypto.randomUUID()}.${prepared.extension}`;
   const { data, error } = await supabase.storage
     .from(IMAGE_ATTACHMENT_BUCKET)
     .upload(path, prepared.body, { contentType: prepared.contentType, upsert: false });
 
-  if (error || !data) throw new Error("The image could not be uploaded.");
+  if (error || !data) throw new Error(error?.message ?? "The image could not be uploaded.");
   return data.path;
 }
 
 export async function downloadImageAttachment(path: string) {
-  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.(jpg|png|webp)$/.test(path)) {
+  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\\.(jpg|png|webp)$/.test(path)) {
     throw new Error("The image is unavailable.");
   }
 
