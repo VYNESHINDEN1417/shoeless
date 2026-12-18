@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ClipboardEvent, type DragEvent, type FormEvent } from "react";
-import { ArrowLeft, Check, Footprints, Gear, Heart, LoaderCircle, Paperclip, Send, X } from "lucide-react";
+import { ArrowLeft, Check, Footprints, Heart, Settings as Gear, LoaderCircle, Paperclip, Send, X } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
