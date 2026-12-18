@@ -1,9 +1,9 @@
 import { supabase } from "@/integrations/supabase/client";
 
 export const IMAGE_ATTACHMENT_BUCKET = "shoe-attachments";
-// Supabase Storage's standard per-file limit is 50 MB unless the project
-// owner has configured a lower bucket/global limit.
-export const MAX_IMAGE_BYTES = 50 * 1024 * 1024;
+// Accept large camera photos and optimize them in-browser before Storage upload.
+export const MAX_IMAGE_BYTES = 200 * 1024 * 1024;
+export const MAX_PROCESSED_IMAGE_BYTES = 45 * 1024 * 1024;
 export const TEMPORARY_IMAGE_THRESHOLD_BYTES = 10 * 1024 * 1024;
 export const TEMPORARY_IMAGE_TTL_MS = 3 * 60 * 60 * 1000;
 
@@ -29,7 +29,44 @@ const passthroughProcessor: ImageAttachmentProcessor = {
   async prepareUpload(file) {
     const extension = EXTENSIONS[file.type];
     if (!extension) throw new Error("Choose a JPEG, PNG, or WebP image.");
-    return { body: file, contentType: file.type, extension };
+    if (file.size <= 10 * 1024 * 1024) {
+      return { body: file, contentType: file.type, extension };
+    }
+
+    let bitmap: ImageBitmap;
+    try {
+      bitmap = await createImageBitmap(file);
+    } catch {
+      throw new Error("This photo could not be decoded on this device. Try saving it as JPEG first.");
+    }
+
+    try {
+      const scale = Math.min(1, 2560 / Math.max(bitmap.width, bitmap.height));
+      const canvas = document.createElement("canvas");
+      canvas.width = Math.max(1, Math.round(bitmap.width * scale));
+      canvas.height = Math.max(1, Math.round(bitmap.height * scale));
+      const context = canvas.getContext("2d");
+      if (!context) throw new Error("Your device could not prepare this photo for upload.");
+      context.fillStyle = "#fff";
+      context.fillRect(0, 0, canvas.width, canvas.height);
+      context.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+
+      for (const quality of [0.86, 0.78, 0.68, 0.58, 0.48]) {
+        const body = await new Promise<Blob>((resolve, reject) => {
+          canvas.toBlob(
+            (blob) => blob ? resolve(blob) : reject(new Error("Photo compression failed.")),
+            "image/jpeg",
+            quality,
+          );
+        });
+        if (body.size <= MAX_PROCESSED_IMAGE_BYTES) {
+          return { body, contentType: "image/jpeg", extension: "jpg" };
+        }
+      }
+      throw new Error("This photo is still too large after compression. Try a smaller image.");
+    } finally {
+      bitmap.close();
+    }
   },
   async processDownload(blob) {
     return blob;
@@ -49,7 +86,7 @@ export function registerImageAttachmentProcessor(processor: ImageAttachmentProce
 
 export function validateImageFile(file: Pick<File, "type" | "size">) {
   if (!MIME_TYPES.has(file.type)) return "Choose a JPEG, PNG, or WebP image.";
-  if (file.size > MAX_IMAGE_BYTES) return "Images must be 50 MB or smaller.";
+  if (file.size > MAX_IMAGE_BYTES) return "Images must be 200 MB or smaller.";
   return null;
 }
 
@@ -58,12 +95,12 @@ export async function uploadImageAttachment(file: File) {
   if (validationError) throw new Error(validationError);
 
   const prepared = await activeProcessor.prepareUpload(file);
-  if (prepared.body.size > MAX_IMAGE_BYTES) {
-    throw new Error("Prepared images must be 50 MB or smaller.");
+  if (prepared.body.size > MAX_PROCESSED_IMAGE_BYTES) {
+    throw new Error("The prepared photo is too large to upload. Try a smaller image.");
   }
 
   const id = crypto.randomUUID();
-  const isTemporary = prepared.body.size > TEMPORARY_IMAGE_THRESHOLD_BYTES;
+  const isTemporary = file.size > TEMPORARY_IMAGE_THRESHOLD_BYTES;
   const uploadPath = isTemporary ? `temporary-staging/${id}.${prepared.extension}` : `${id}.${prepared.extension}`;
   const { data, error } = await supabase.storage
     .from(IMAGE_ATTACHMENT_BUCKET)
