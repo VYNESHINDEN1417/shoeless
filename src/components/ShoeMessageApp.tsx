@@ -130,6 +130,7 @@ function MessageAttachmentImage({ path, onDoubleTap, canDelete, onDelete }: { pa
   const [dialogOpen, setDialogOpen] = useState(false);
   const [deletePanelOpen, setDeletePanelOpen] = useState(false);
   const [deleting, setDeleting] = useState(false);
+  const [deleteError, setDeleteError] = useState("");
   const longPressTimerRef = useRef<number | null>(null);
   const suppressNextClickRef = useRef(false);
   const lastTapRef = useRef<number | null>(null);
@@ -292,12 +293,13 @@ function MessageAttachmentImage({ path, onDoubleTap, canDelete, onDelete }: { pa
               event.preventDefault();
               event.stopPropagation();
               if (deleting) return;
+              setDeleteError("");
               setDeleting(true);
               try {
                 await onDelete();
                 setDeletePanelOpen(false);
-              } catch {
-                // The parent displays the specific deletion error in the conversation.
+              } catch (error) {
+                setDeleteError(error instanceof Error ? error.message : "Deletion failed. Check the conversation error for details.");
               } finally {
                 setDeleting(false);
               }
@@ -319,6 +321,7 @@ function MessageAttachmentImage({ path, onDoubleTap, canDelete, onDelete }: { pa
           >
             Cancel
           </button>
+          {deleteError ? <p role="alert" className="absolute right-0 top-full mt-2 w-64 rounded-md border border-destructive/40 bg-background p-2 text-left text-xs text-destructive shadow-lg">{deleteError}</p> : null}
         </div>
       ) : null}
       <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
