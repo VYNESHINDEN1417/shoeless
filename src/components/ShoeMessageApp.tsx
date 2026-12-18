@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type ClipboardEvent, type DragEvent, type 
 import { ArrowLeft, Check, Footprints, Heart, LoaderCircle, Paperclip, Send, X } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
-import { Dialog, DialogContent, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { supabase } from "@/integrations/supabase/client";
 import type { Tables } from "@/integrations/supabase/types";
@@ -946,10 +946,8 @@ export function ShoeMessageApp() {
                       {isOwnMessage ? `You · ${activeAccount}` : message.sender_id.startsWith("222222:") ? "222222" : "042521"}
                     </p>
                     <div
-                      className={`rounded-sm px-3 py-2.5 ${isOwnMessage ? "bg-primary text-primary-foreground" : "bg-secondary text-secondary-foreground"}`}
-                      onClick={() => {
-                        if (!message.attachment_path) handleMessageTap(message.id);
-                      }}
+                      className={`touch-manipulation rounded-sm px-3 py-2.5 ${isOwnMessage ? "bg-primary text-primary-foreground" : "bg-secondary text-secondary-foreground"}`}
+                      onClick={() => handleMessageTap(message.id)}
                     >
                       {message.attachment_path ? (
                         <MessageAttachmentImage path={message.attachment_path} onDoubleTap={() => void toggleHeartReaction(message.id)} />
