@@ -53,7 +53,14 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
-      [_ in never]: never
+      get_shoe_conversation_size: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          attachment_bytes: number
+          database_bytes: number
+          total_bytes: number
+        }[]
+      }
     }
     Enums: {
       [_ in never]: never
