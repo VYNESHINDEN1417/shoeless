@@ -948,15 +948,17 @@ export function ShoeMessageApp() {
                         {formatTime(message.created_at)}
                       </time>
                     </div>
-                    <button
-                      type="button"
-                      aria-label={ownHeart ? "Remove heart reaction" : "Add heart reaction"}
-                      onClick={() => void toggleHeartReaction(message.id)}
-                      className={`mt-1 inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[11px] shadow-sm transition-colors ${ownHeart ? "border-rose-300 bg-rose-50 text-rose-600 dark:border-rose-900 dark:bg-rose-950/40 dark:text-rose-300" : "border-border bg-card text-muted-foreground"}`}
-                    >
-                      <Heart aria-hidden="true" className="size-3" fill={ownHeart ? "currentColor" : "none"} />
-                      <span>{messageReactions.length}</span>
-                    </button>
+{messageReactions.length > 0 ? (
+                      <button
+                        type="button"
+                        aria-label={ownHeart ? "Remove heart reaction" : "Add heart reaction"}
+                        onClick={() => void toggleHeartReaction(message.id)}
+                        className={`mt-1 inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[11px] shadow-sm transition-colors ${ownHeart ? "border-rose-300 bg-rose-50 text-rose-600 dark:border-rose-900 dark:bg-rose-950/40 dark:text-rose-300" : "border-border bg-card text-muted-foreground"}`}
+                      >
+                        <Heart aria-hidden="true" className="size-3" fill={ownHeart ? "currentColor" : "none"} />
+                        <span>{messageReactions.length}</span>
+                      </button>
+                    ) : null}
                     {isOwnMessage && message.id === lastSeenMessageId && partnerLastSeen ? (
                       <p className="mt-1 text-[10px] text-muted-foreground">
                         Seen {formatTime(partnerLastSeen)}
