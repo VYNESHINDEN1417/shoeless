@@ -135,6 +135,14 @@ function MessageAttachmentImage({ path, onDoubleTap }: { path: string; onDoubleT
     if (tapTimerRef.current !== null) window.clearTimeout(tapTimerRef.current);
   }, []);
 
+  useEffect(() => {
+    if (!path.startsWith("temporary/")) return;
+    const expiryCheck = window.setInterval(() => {
+      if (isTemporaryImageExpired(path)) setExpired(true);
+    }, 15000);
+    return () => window.clearInterval(expiryCheck);
+  }, [path]);
+
   function handleImageTap(event: React.MouseEvent<HTMLButtonElement>) {
     event.stopPropagation();
     const now = Date.now();
