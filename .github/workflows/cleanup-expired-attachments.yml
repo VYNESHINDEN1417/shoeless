@@ -1,0 +1,69 @@
+name: Clean up expired Shoeless images
+
+on:
+  schedule:
+    - cron: "*/5 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: shoeless-expired-image-cleanup
+  cancel-in-progress: false
+
+jobs:
+  cleanup:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Delete expired temporary images
+        env:
+          SUPABASE_URL: ${{ secrets.SHOELESS_SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SHOELESS_SUPABASE_SERVICE_ROLE_KEY }}
+        run: |
+          if [ -z "$SUPABASE_URL" ] || [ -z "$SUPABASE_SERVICE_ROLE_KEY" ]; then
+            echo "::error::Configure SHO ELESS_SUPABASE_URL and SHO ELESS_SUPABASE_SERVICE_ROLE_KEY repository secrets."
+            exit 1
+          fi
+          npm install --no-save @supabase/supabase-js@2
+          node --input-type=module <<'NODE'
+          import { createClient } from "@supabase/supabase-js";
+
+          const supabase = createClient(
+            process.env.SUPABASE_URL,
+            process.env.SUPABASE_SERVICE_ROLE_KEY,
+            { auth: { persistSession: false, autoRefreshToken: false } },
+          );
+          const bucket = "shoe-attachments";
+          const now = Date.now();
+          const temporaryTtl = 3 * 60 * 60 * 1000;
+          const stagingTtl = 60 * 60 * 1000;
+
+          const { data: objects, error } = await supabase
+            .schema("storage")
+            .from("objects")
+            .select("name, created_at")
+            .eq("bucket_id", bucket)
+            .like("name", "temporary%");
+
+          if (error) throw error;
+
+          const expired = (objects ?? []).filter(({ name, created_at }) => {
+            const temporary = name.match(/^temporary\/(\d+)-[0-9a-f-]{36}\.(jpg|png|webp)$/i);
+            if (temporary) return now >= Number(temporary[1]) + temporaryTtl;
+            if (name.startsWith("temporary-staging/")) {
+              return now >= new Date(created_at).getTime() + stagingTtl;
+            }
+            return false;
+          }).map(({ name }) => name);
+
+          if (expired.length === 0) {
+            console.log("No expired temporary images.");
+            process.exit(0);
+          }
+
+          const { data: removed, error: removeError } = await supabase
+            .storage.from(bucket).remove(expired);
+          if (removeError) throw removeError;
+          console.log(`Deleted ${removed?.length ?? expired.length} expired temporary image(s).`);
+          NODE
