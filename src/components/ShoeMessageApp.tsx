@@ -905,7 +905,7 @@ export function ShoeMessageApp() {
     >
       <div aria-hidden="true" className="pointer-events-none absolute inset-0 bg-background/55 backdrop-blur-[1px]" />
       <div className="relative z-10 mx-auto flex h-full min-h-0 w-full max-w-3xl flex-col px-4 sm:px-7">
-        <header className="flex h-16 shrink-0 items-center justify-between border-b border-border">
+        <header className="flex h-16 shrink-0 items-center justify-between">
           <Button
             type="button"
             variant="ghost"
