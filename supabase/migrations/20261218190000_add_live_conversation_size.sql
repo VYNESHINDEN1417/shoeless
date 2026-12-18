@@ -10,7 +10,13 @@ security invoker
 set search_path = ''
 as $function$
   with message_storage as (
-    select pg_catalog.pg_total_relation_size('public.shoe_messages'::pg_catalog.regclass)::bigint as bytes
+    select
+      pg_catalog.pg_total_relation_size('public.shoe_messages'::pg_catalog.regclass)::bigint as bytes
+  ),
+  conversation_attachments as (
+    select distinct sm.attachment_path as object_name
+    from public.shoe_messages as sm
+    where sm.attachment_path is not null
   ),
   attachment_storage as (
     select
@@ -23,15 +29,16 @@ as $function$
           end
         ),
         0
-      )::bigint as file_bytes,
-      coalesce(sum(pg_catalog.pg_column_size(so)), 0)::bigint as metadata_bytes
+      )::bigint as file_bytes
     from storage.objects as so
+    inner join conversation_attachments as ca
+      on ca.object_name = so.name
     where so.bucket_id = 'shoe-attachments'
   )
   select
-    message_storage.bytes + attachment_storage.metadata_bytes,
+    message_storage.bytes,
     attachment_storage.file_bytes,
-    message_storage.bytes + attachment_storage.metadata_bytes + attachment_storage.file_bytes
+    message_storage.bytes + attachment_storage.file_bytes
   from message_storage
   cross join attachment_storage;
 $function$;
