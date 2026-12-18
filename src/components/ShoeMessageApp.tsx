@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ClipboardEvent, type DragEvent, type FormEvent } from "react";
-import { ArrowLeft, Check, Footprints, LoaderCircle, Paperclip, Send, X } from "lucide-react";
+import { ArrowLeft, Check, Footprints, Heart, LoaderCircle, Paperclip, Send, X } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
@@ -15,6 +15,7 @@ import { advanceRevealClick, isAllowedUsername, SECOND_ACCESS_ID, SHOE_MESSAGES 
 
 const SHOE_IMAGE = "https://shoeless.vercel.app/20261208_105117.png?v=2";
 type ShoeMessageRow = Tables<"shoe_messages">;
+type ShoeReactionRow = Tables<"shoe_message_reactions">;
 type Screen = "login" | "catalogue" | "conversation";
 
 const SENDER_STORAGE_KEY = "shoeshoe-sender-id";
@@ -40,6 +41,13 @@ function sortMessages(messages: ShoeMessageRow[]) {
     const byTime = new Date(left.created_at).getTime() - new Date(right.created_at).getTime();
     return byTime === 0 ? left.id.localeCompare(right.id) : byTime;
   });
+}
+
+function mergeReactions(existing: ShoeReactionRow[], incoming: ShoeReactionRow[]) {
+  const rows = new Map<string, ShoeReactionRow>();
+  for (const reaction of existing) rows.set(reaction.id, reaction);
+  for (const reaction of incoming) rows.set(reaction.id, reaction);
+  return Array.from(rows.values());
 }
 
 function mergeMessages(existing: ShoeMessageRow[], incoming: ShoeMessageRow[]) {
@@ -94,7 +102,33 @@ function formatTime(createdAt: string) {
   }).format(new Date(createdAt));
 }
 
-function MessageAttachmentImage({ path }: { path: string }) {
+function MessageAttachmentImage({ path, onDoubleTap }: { path: string; onDoubleTap: () => void }) {
+  const [dialogOpen, setDialogOpen] = useState(false);
+  const lastTapRef = useRef<number | null>(null);
+  const tapTimerRef = useRef<number | null>(null);
+
+  useEffect(() => () => {
+    if (tapTimerRef.current !== null) window.clearTimeout(tapTimerRef.current);
+  }, []);
+
+  function handleImageTap(event: React.MouseEvent<HTMLButtonElement>) {
+    event.stopPropagation();
+    const now = Date.now();
+    if (lastTapRef.current !== null && now - lastTapRef.current < 320) {
+      if (tapTimerRef.current !== null) window.clearTimeout(tapTimerRef.current);
+      tapTimerRef.current = null;
+      lastTapRef.current = null;
+      onDoubleTap();
+      return;
+    }
+
+    lastTapRef.current = now;
+    tapTimerRef.current = window.setTimeout(() => {
+      setDialogOpen(true);
+      lastTapRef.current = null;
+      tapTimerRef.current = null;
+    }, 320);
+  }
   const [imageUrl, setImageUrl] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [unavailable, setUnavailable] = useState(false);
@@ -142,23 +176,22 @@ function MessageAttachmentImage({ path }: { path: string }) {
   }
 
   return (
-    <Dialog>
-      <DialogTrigger asChild>
-        <button
-          type="button"
-          aria-label="Open image full screen"
-          className="my-2 block max-w-full cursor-zoom-in overflow-hidden rounded-sm focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
-        >
-          <img
-            src={imageUrl}
-            alt="Attached image"
-            width={640}
-            height={480}
-            loading="lazy"
-            className="max-h-72 max-w-full rounded-sm object-contain"
-          />
-        </button>
-      </DialogTrigger>
+    <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
+      <button
+        type="button"
+        aria-label="Open image full screen or double-tap to heart"
+        onClick={handleImageTap}
+        className="my-2 block max-w-full touch-manipulation cursor-zoom-in overflow-hidden rounded-sm focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
+      >
+        <img
+          src={imageUrl}
+          alt="Attached image"
+          width={640}
+          height={480}
+          loading="lazy"
+          className="max-h-72 max-w-full rounded-sm object-contain"
+        />
+      </button>
       <DialogContent className="grid max-h-[96dvh] w-[96vw] max-w-6xl place-items-center border-0 bg-black/95 p-2 text-white sm:rounded-md">
         <DialogTitle className="sr-only">Image attachment</DialogTitle>
         <img
@@ -182,6 +215,9 @@ export function ShoeMessageApp() {
   const [partnerLastSeen, setPartnerLastSeen] = useState<string | null>(null);
   const [completedIconClicks, setCompletedIconClicks] = useState(0);
   const [messages, setMessages] = useState<ShoeMessageRow[]>([]);
+  const [reactions, setReactions] = useState<ShoeReactionRow[]>([]);
+  const messageTapRef = useRef<{ messageId: string; time: number } | null>(null);
+  const reactionLocksRef = useRef<Set<string>>(new Set());
   const [reply, setReply] = useState("");
   const [selectedImage, setSelectedImage] = useState<File | null>(null);
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
@@ -339,6 +375,23 @@ export function ShoeMessageApp() {
           setMessages((current) => mergeMessages(current, [payload.new as ShoeMessageRow]));
         },
       )
+      .on(
+        "postgres_changes",
+        { event: "INSERT", schema: "public", table: "shoe_message_reactions" },
+        (payload) => {
+          if (!active) return;
+          setReactions((current) => mergeReactions(current, [payload.new as ShoeReactionRow]));
+        },
+      )
+      .on(
+        "postgres_changes",
+        { event: "DELETE", schema: "public", table: "shoe_message_reactions" },
+        (payload) => {
+          if (!active) return;
+          const deleted = payload.old as Partial<ShoeReactionRow>;
+          if (deleted.id) setReactions((current) => current.filter((reaction) => reaction.id !== deleted.id));
+        },
+      )
       .subscribe((status) => {
         if (!active) return;
         if (status === "SUBSCRIBED") setRealtimeStatus("live");
@@ -359,6 +412,18 @@ export function ShoeMessageApp() {
           setMessages((current) => mergeMessages(current, data ?? []));
         }
         setLoadingMessages(false);
+      });
+
+    void supabase
+      .from("shoe_message_reactions")
+      .select("id, message_id, sender_id, reaction, created_at")
+      .then(({ data, error }) => {
+        if (!active) return;
+        if (error) {
+          setConversationError((current) => current || "Message reactions could not be loaded.");
+        } else {
+          setReactions((current) => mergeReactions(current, data ?? []));
+        }
       });
 
     return () => {
@@ -388,6 +453,69 @@ export function ShoeMessageApp() {
     } catch {
       return false;
     }
+  }
+
+  async function toggleHeartReaction(messageId: string) {
+    if (!senderId || reactionLocksRef.current.has(messageId)) return;
+    reactionLocksRef.current.add(messageId);
+    const existing = reactions.find(
+      (reaction) => reaction.message_id === messageId && reaction.sender_id === senderId,
+    );
+
+    try {
+      if (existing) {
+        const { error } = await supabase
+          .from("shoe_message_reactions")
+          .delete()
+          .eq("id", existing.id);
+        if (error) {
+          setConversationError("The heart reaction could not be removed. Please try again.");
+        } else {
+          setReactions((current) => current.filter((reaction) => reaction.id !== existing.id));
+        }
+      } else {
+        const { data, error } = await supabase
+          .from("shoe_message_reactions")
+          .insert({ message_id: messageId, sender_id: senderId, reaction: "heart" })
+          .select("id, message_id, sender_id, reaction, created_at")
+          .single();
+        if (error) {
+          if (error.code === "23505") {
+            const { data: currentReaction } = await supabase
+              .from("shoe_message_reactions")
+              .select("id, message_id, sender_id, reaction, created_at")
+              .eq("message_id", messageId)
+              .eq("sender_id", senderId)
+              .maybeSingle();
+            if (currentReaction) setReactions((current) => mergeReactions(current, [currentReaction]));
+          } else {
+            setConversationError("The heart reaction could not be added. Please try again.");
+          }
+        } else if (data) {
+          setReactions((current) => mergeReactions(current, [data]));
+        }
+      }
+    } catch {
+      setConversationError("The heart reaction could not be updated. Please try again.");
+    } finally {
+      reactionLocksRef.current.delete(messageId);
+    }
+  }
+
+  function handleMessageTap(messageId: string) {
+    const now = Date.now();
+    const previousTap = messageTapRef.current;
+    if (previousTap?.messageId === messageId && now - previousTap.time < 350) {
+      messageTapRef.current = null;
+      void toggleHeartReaction(messageId);
+      return;
+    }
+    messageTapRef.current = { messageId, time: now };
+    window.setTimeout(() => {
+      if (messageTapRef.current?.messageId === messageId && messageTapRef.current.time === now) {
+        messageTapRef.current = null;
+      }
+    }, 350);
   }
 
   async function handleShoeClick(shoeId: number) {
@@ -787,6 +915,10 @@ export function ShoeMessageApp() {
                   ? SHOE_MESSAGES.find((shoe) => shoe.shoeId === message.shoe_id)?.text ?? "Unknown shoe code"
                   : message.content;
               const isImageOnlyMessage = message.attachment_path !== null && message.content === "Image attachment";
+              const messageReactions = reactions.filter(
+                (reaction) => reaction.message_id === message.id && reaction.reaction === "heart",
+              );
+              const ownHeart = messageReactions.some((reaction) => reaction.sender_id === senderId);
               return (
                 <div key={message.id} className="space-y-5">
                   {startsNewDay ? (
@@ -815,8 +947,13 @@ export function ShoeMessageApp() {
                     </p>
                     <div
                       className={`rounded-sm px-3 py-2.5 ${isOwnMessage ? "bg-primary text-primary-foreground" : "bg-secondary text-secondary-foreground"}`}
+                      onClick={() => {
+                        if (!message.attachment_path) handleMessageTap(message.id);
+                      }}
                     >
-                      {message.attachment_path ? <MessageAttachmentImage path={message.attachment_path} /> : null}
+                      {message.attachment_path ? (
+                        <MessageAttachmentImage path={message.attachment_path} onDoubleTap={() => void toggleHeartReaction(message.id)} />
+                      ) : null}
                       {!isImageOnlyMessage ? (
                         <p className="whitespace-pre-wrap break-words text-sm">{displayedText}</p>
                       ) : null}
@@ -827,6 +964,17 @@ export function ShoeMessageApp() {
                         {formatTime(message.created_at)}
                       </time>
                     </div>
+                    {messageReactions.length > 0 ? (
+                      <button
+                        type="button"
+                        aria-label={ownHeart ? "Remove heart reaction" : "Add heart reaction"}
+                        onClick={() => void toggleHeartReaction(message.id)}
+                        className={`mt-1 inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[11px] shadow-sm transition-colors ${ownHeart ? "border-rose-300 bg-rose-50 text-rose-600 dark:border-rose-900 dark:bg-rose-950/40 dark:text-rose-300" : "border-border bg-card text-muted-foreground"}`}
+                      >
+                        <Heart aria-hidden="true" className="size-3" fill={ownHeart ? "currentColor" : "none"} />
+                        <span>{messageReactions.length}</span>
+                      </button>
+                    ) : null}
                     {isOwnMessage && message.id === lastSeenMessageId && partnerLastSeen ? (
                       <p className="mt-1 text-[10px] text-muted-foreground">
                         Seen {formatTime(partnerLastSeen)}
