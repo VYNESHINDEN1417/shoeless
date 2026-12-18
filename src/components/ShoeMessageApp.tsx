@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState, type ClipboardEvent, type DragEvent, type FormEvent } from "react";
-import { ArrowLeft, Check, Footprints, LoaderCircle, Paperclip, Send, X } from "lucide-react";
+import { ArrowLeft, Check, Footprints, Heart, LoaderCircle, Paperclip, Send, X } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
-import { Dialog, DialogContent, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { supabase } from "@/integrations/supabase/client";
 import type { Tables } from "@/integrations/supabase/types";
@@ -40,6 +40,30 @@ function sortMessages(messages: ShoeMessageRow[]) {
     const byTime = new Date(left.created_at).getTime() - new Date(right.created_at).getTime();
     return byTime === 0 ? left.id.localeCompare(right.id) : byTime;
   });
+}
+
+const REACTION_EVENT_PREFIX = "__SHOESHOE_REACTION__:";
+
+function parseReactionEvent(message: ShoeMessageRow) {
+  if (message.shoe_id !== null || message.attachment_path !== null) return null;
+  const match = message.content.match(/^__SHOESHOE_REACTION__:(heart|unheart):([0-9a-f-]{36})$/i);
+  if (!match) return null;
+  return { action: match[1] as "heart" | "unheart", messageId: match[2] };
+}
+
+function getActiveReactions(messages: ShoeMessageRow[]) {
+  const active = new Map<string, { message_id: string; sender_id: string; reaction: "heart" }>();
+  for (const message of messages) {
+    const event = parseReactionEvent(message);
+    if (!event) continue;
+    const key = `${event.messageId}:${message.sender_id}`;
+    if (event.action === "heart") {
+      active.set(key, { message_id: event.messageId, sender_id: message.sender_id, reaction: "heart" });
+    } else {
+      active.delete(key);
+    }
+  }
+  return Array.from(active.values());
 }
 
 function mergeMessages(existing: ShoeMessageRow[], incoming: ShoeMessageRow[]) {
@@ -94,7 +118,33 @@ function formatTime(createdAt: string) {
   }).format(new Date(createdAt));
 }
 
-function MessageAttachmentImage({ path }: { path: string }) {
+function MessageAttachmentImage({ path, onDoubleTap }: { path: string; onDoubleTap: () => void }) {
+  const [dialogOpen, setDialogOpen] = useState(false);
+  const lastTapRef = useRef<number | null>(null);
+  const tapTimerRef = useRef<number | null>(null);
+
+  useEffect(() => () => {
+    if (tapTimerRef.current !== null) window.clearTimeout(tapTimerRef.current);
+  }, []);
+
+  function handleImageTap(event: React.MouseEvent<HTMLButtonElement>) {
+    event.stopPropagation();
+    const now = Date.now();
+    if (lastTapRef.current !== null && now - lastTapRef.current < 320) {
+      if (tapTimerRef.current !== null) window.clearTimeout(tapTimerRef.current);
+      tapTimerRef.current = null;
+      lastTapRef.current = null;
+      onDoubleTap();
+      return;
+    }
+
+    lastTapRef.current = now;
+    tapTimerRef.current = window.setTimeout(() => {
+      setDialogOpen(true);
+      lastTapRef.current = null;
+      tapTimerRef.current = null;
+    }, 320);
+  }
   const [imageUrl, setImageUrl] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [unavailable, setUnavailable] = useState(false);
@@ -142,23 +192,22 @@ function MessageAttachmentImage({ path }: { path: string }) {
   }
 
   return (
-    <Dialog>
-      <DialogTrigger asChild>
-        <button
-          type="button"
-          aria-label="Open image full screen"
-          className="my-2 block max-w-full cursor-zoom-in overflow-hidden rounded-sm focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
-        >
-          <img
-            src={imageUrl}
-            alt="Attached image"
-            width={640}
-            height={480}
-            loading="lazy"
-            className="max-h-72 max-w-full rounded-sm object-contain"
-          />
-        </button>
-      </DialogTrigger>
+    <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
+      <button
+        type="button"
+        aria-label="Open image full screen or double-tap to heart"
+        onClick={handleImageTap}
+        className="my-2 block max-w-full touch-manipulation cursor-zoom-in overflow-hidden rounded-sm focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
+      >
+        <img
+          src={imageUrl}
+          alt="Attached image"
+          width={640}
+          height={480}
+          loading="lazy"
+          className="max-h-72 max-w-full rounded-sm object-contain"
+        />
+      </button>
       <DialogContent className="grid max-h-[96dvh] w-[96vw] max-w-6xl place-items-center border-0 bg-black/95 p-2 text-white sm:rounded-md">
         <DialogTitle className="sr-only">Image attachment</DialogTitle>
         <img
@@ -182,6 +231,8 @@ export function ShoeMessageApp() {
   const [partnerLastSeen, setPartnerLastSeen] = useState<string | null>(null);
   const [completedIconClicks, setCompletedIconClicks] = useState(0);
   const [messages, setMessages] = useState<ShoeMessageRow[]>([]);
+  const messageTapRef = useRef<{ messageId: string; time: number } | null>(null);
+  const reactionLocksRef = useRef<Set<string>>(new Set());
   const [reply, setReply] = useState("");
   const [selectedImage, setSelectedImage] = useState<File | null>(null);
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
@@ -367,10 +418,23 @@ export function ShoeMessageApp() {
     };
   }, [screen, senderId, reloadAttempt]);
 
+  const lastVisibleMessageIdRef = useRef<string | null>(null);
+  const previousScreenRef = useRef<Screen | null>(null);
+
   useEffect(() => {
-    const container = messagesRef.current;
-    if (container) container.scrollTop = container.scrollHeight;
-  }, [messages]);
+    const lastVisibleMessage = [...messages].reverse().find((message) => !parseReactionEvent(message));
+    const nextLastVisibleMessageId = lastVisibleMessage?.id ?? null;
+    const enteringConversation = screen === "conversation" && previousScreenRef.current !== "conversation";
+    if (
+      nextLastVisibleMessageId &&
+      (enteringConversation || nextLastVisibleMessageId !== lastVisibleMessageIdRef.current)
+    ) {
+      const container = messagesRef.current;
+      if (container) container.scrollTop = container.scrollHeight;
+    }
+    lastVisibleMessageIdRef.current = nextLastVisibleMessageId;
+    previousScreenRef.current = screen;
+  }, [messages, screen]);
 
   async function insertMessage(content: string, shoeId: number | null, attachmentPath: string | null = null) {
     if (!senderId) return false;
@@ -388,6 +452,54 @@ export function ShoeMessageApp() {
     } catch {
       return false;
     }
+  }
+
+  async function toggleHeartReaction(messageId: string) {
+    if (!senderId || reactionLocksRef.current.has(messageId)) return;
+    reactionLocksRef.current.add(messageId);
+    const alreadyReacted = getActiveReactions(messages).some(
+      (reaction) => reaction.message_id === messageId && reaction.sender_id === senderId,
+    );
+    const action = alreadyReacted ? "unheart" : "heart";
+
+    try {
+      const { data, error } = await supabase
+        .from("shoe_messages")
+        .insert({
+          content: `${REACTION_EVENT_PREFIX}${action}:${messageId}`,
+          shoe_id: null,
+          sender_id: senderId,
+          attachment_path: null,
+        })
+        .select("id, content, shoe_id, sender_id, created_at, attachment_path")
+        .single();
+
+      if (error || !data) {
+        setConversationError("The heart reaction could not be updated. Please try again.");
+      } else {
+        setMessages((current) => mergeMessages(current, [data]));
+      }
+    } catch {
+      setConversationError("The heart reaction could not be updated. Please try again.");
+    } finally {
+      reactionLocksRef.current.delete(messageId);
+    }
+  }
+
+  function handleMessageTap(messageId: string) {
+    const now = Date.now();
+    const previousTap = messageTapRef.current;
+    if (previousTap?.messageId === messageId && now - previousTap.time < 350) {
+      messageTapRef.current = null;
+      void toggleHeartReaction(messageId);
+      return;
+    }
+    messageTapRef.current = { messageId, time: now };
+    window.setTimeout(() => {
+      if (messageTapRef.current?.messageId === messageId && messageTapRef.current.time === now) {
+        messageTapRef.current = null;
+      }
+    }, 350);
   }
 
   async function handleShoeClick(shoeId: number) {
@@ -519,8 +631,10 @@ export function ShoeMessageApp() {
     }
   }
 
+  const visibleMessages = messages.filter((message) => !parseReactionEvent(message));
+  const reactions = getActiveReactions(messages);
   const partnerReadTimestamp = partnerLastSeen ? new Date(partnerLastSeen).getTime() : Number.NaN;
-  const lastSeenMessageId = messages.reduce<string | null>((lastSeenId, message) => {
+  const lastSeenMessageId = visibleMessages.reduce<string | null>((lastSeenId, message) => {
     const messageAccount = message.sender_id.startsWith("222222:") ? "222222" : "042521";
     return messageAccount === activeAccount && Number.isFinite(partnerReadTimestamp) &&
       new Date(message.created_at).getTime() <= partnerReadTimestamp
@@ -765,19 +879,19 @@ export function ShoeMessageApp() {
         </header>
 
         <main className="flex min-h-0 flex-1 flex-col pt-7">
-          {(messages.length > 0 || loadingMessages || conversationError) ? (
+          {(visibleMessages.length > 0 || loadingMessages || conversationError) ? (
           <div
             ref={messagesRef}
             role="log"
             aria-label="Conversation messages"
             aria-live="polite"
-            className={`flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto overscroll-contain ${messages.length > 0 ? "border-y border-border py-5" : ""}`}
+            className={`flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto overscroll-contain ${visibleMessages.length > 0 ? "border-y border-border py-5" : ""}`}
           >
-            {loadingMessages && messages.length === 0 ? (
+            {loadingMessages && visibleMessages.length === 0 ? (
               <p className="m-auto text-sm text-muted-foreground">Loading conversation…</p>
             ) : null}
 
-            {messages.map((message, index) => {
+            {visibleMessages.map((message, index) => {
               const messageDay = getMessageDayKey(message.created_at);
               const previousDay = index > 0 ? getMessageDayKey(messages[index - 1].created_at) : null;
               const startsNewDay = messageDay !== previousDay;
@@ -787,6 +901,10 @@ export function ShoeMessageApp() {
                   ? SHOE_MESSAGES.find((shoe) => shoe.shoeId === message.shoe_id)?.text ?? "Unknown shoe code"
                   : message.content;
               const isImageOnlyMessage = message.attachment_path !== null && message.content === "Image attachment";
+              const messageReactions = reactions.filter(
+                (reaction) => reaction.message_id === message.id && reaction.reaction === "heart",
+              );
+              const ownHeart = messageReactions.some((reaction) => reaction.sender_id === senderId);
               return (
                 <div key={message.id} className="space-y-5">
                   {startsNewDay ? (
@@ -814,9 +932,12 @@ export function ShoeMessageApp() {
                       {isOwnMessage ? `You · ${activeAccount}` : message.sender_id.startsWith("222222:") ? "222222" : "042521"}
                     </p>
                     <div
-                      className={`rounded-sm px-3 py-2.5 ${isOwnMessage ? "bg-primary text-primary-foreground" : "bg-secondary text-secondary-foreground"}`}
+                      className={`touch-manipulation rounded-sm px-3 py-2.5 ${isOwnMessage ? "bg-primary text-primary-foreground" : "bg-secondary text-secondary-foreground"}`}
+                      onClick={() => handleMessageTap(message.id)}
                     >
-                      {message.attachment_path ? <MessageAttachmentImage path={message.attachment_path} /> : null}
+                      {message.attachment_path ? (
+                        <MessageAttachmentImage path={message.attachment_path} onDoubleTap={() => void toggleHeartReaction(message.id)} />
+                      ) : null}
                       {!isImageOnlyMessage ? (
                         <p className="whitespace-pre-wrap break-words text-sm">{displayedText}</p>
                       ) : null}
@@ -827,6 +948,17 @@ export function ShoeMessageApp() {
                         {formatTime(message.created_at)}
                       </time>
                     </div>
+                    {messageReactions.length > 0 ? (
+                      <button
+                        type="button"
+                        aria-label={ownHeart ? "Remove heart reaction" : "Add heart reaction"}
+                        onClick={() => void toggleHeartReaction(message.id)}
+                        className={`mt-1 inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[11px] shadow-sm transition-colors ${ownHeart ? "border-rose-300 bg-rose-50 text-rose-600 dark:border-rose-900 dark:bg-rose-950/40 dark:text-rose-300" : "border-border bg-card text-muted-foreground"}`}
+                      >
+                        <Heart aria-hidden="true" className="size-3" fill={ownHeart ? "currentColor" : "none"} />
+                        <span>{messageReactions.length}</span>
+                      </button>
+                    ) : null}
                     {isOwnMessage && message.id === lastSeenMessageId && partnerLastSeen ? (
                       <p className="mt-1 text-[10px] text-muted-foreground">
                         Seen {formatTime(partnerLastSeen)}
