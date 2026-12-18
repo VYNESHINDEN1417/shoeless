@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ClipboardEvent, type DragEvent, type FormEvent } from "react";
-import { ArrowLeft, Check, Footprints, Heart, LoaderCircle, Paperclip, Send, X } from "lucide-react";
+import { ArrowLeft, Check, Footprints, Heart, Settings as Gear, LoaderCircle, Paperclip, Send, X } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
@@ -229,6 +229,7 @@ export function ShoeMessageApp() {
   const [activeAccount, setActiveAccount] = useState("");
   const [partnerStatus, setPartnerStatus] = useState("Checking...");
   const [partnerLastSeen, setPartnerLastSeen] = useState<string | null>(null);
+  const [conversationSettingsOpen, setConversationSettingsOpen] = useState(false);
   const [completedIconClicks, setCompletedIconClicks] = useState(0);
   const [messages, setMessages] = useState<ShoeMessageRow[]>([]);
   const messageTapRef = useRef<{ messageId: string; time: number } | null>(null);
@@ -632,6 +633,15 @@ export function ShoeMessageApp() {
   }
 
   const visibleMessages = messages.filter((message) => !parseReactionEvent(message));
+  const conversationPartnerName = activeAccount === "222222" ? "MAMI" : "DADI";
+  const conversationDataSize = new Blob([JSON.stringify(messages)]).size;
+  const formattedConversationSize = conversationDataSize < 1024
+    ? `${conversationDataSize} B`
+    : conversationDataSize < 1024 * 1024
+      ? `${(conversationDataSize / 1024).toFixed(1)} KB`
+      : conversationDataSize < 1024 * 1024 * 1024
+        ? `${(conversationDataSize / (1024 * 1024)).toFixed(2)} MB`
+        : `${(conversationDataSize / (1024 * 1024 * 1024)).toFixed(2)} GB`;
   const reactions = getActiveReactions(messages);
   const partnerReadTimestamp = partnerLastSeen ? new Date(partnerLastSeen).getTime() : Number.NaN;
   const lastSeenMessageId = visibleMessages.reduce<string | null>((lastSeenId, message) => {
@@ -781,8 +791,8 @@ export function ShoeMessageApp() {
     return (
       <div className="min-h-screen bg-background text-foreground">
         <div className="mx-auto max-w-7xl px-4 sm:px-7 lg:px-10">
-          <header className="flex h-16 items-center justify-between border-b border-border">
-            <div className="min-w-0"><span className="text-lg font-semibold lowercase tracking-normal">shoeshoe</span><p className="text-[10px] text-muted-foreground">{partnerStatus}</p></div>
+          <header className="flex h-12 items-center justify-between border-b border-border">
+            <div className="min-w-0"><span className="text-lg font-semibold lowercase tracking-normal">shoeshoe</span></div>
             <Button
               type="button"
               variant="ghost"
@@ -868,14 +878,18 @@ export function ShoeMessageApp() {
             <ArrowLeft aria-hidden="true" className="size-4" />
             Catalogue
           </Button>
-          <span className="text-sm font-semibold lowercase">shoeshoe</span>
-          <span className="flex w-20 items-center justify-end gap-1.5 text-xs text-muted-foreground">
-            <span
-              aria-hidden="true"
-              className={`size-1.5 rounded-full ${realtimeStatus === "live" ? "bg-primary" : "bg-muted-foreground"}`}
-            />
-            {realtimeStatus === "live" ? "Live" : ""}
-          </span>
+          <span className="text-sm font-semibold">{conversationPartnerName}</span>
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon"
+            className="-mr-2 size-9 text-muted-foreground"
+            aria-label="Conversation settings"
+            title="Conversation settings"
+            onClick={() => setConversationSettingsOpen(true)}
+          >
+            <Gear aria-hidden="true" className="size-4" />
+          </Button>
         </header>
 
         <main className="flex min-h-0 flex-1 flex-col pt-7">
@@ -1104,6 +1118,30 @@ export function ShoeMessageApp() {
           </form>
         </main>
       </div>
+      <Dialog open={conversationSettingsOpen} onOpenChange={setConversationSettingsOpen}>
+        <DialogContent className="max-w-sm">
+          <DialogTitle>Conversation settings</DialogTitle>
+          <div className="space-y-3 text-sm">
+            <div className="flex items-center justify-between gap-4 border-b border-border pb-3">
+              <span className="text-muted-foreground">Talking to</span>
+              <span className="font-medium">{conversationPartnerName}</span>
+            </div>
+            <div className="flex items-center justify-between gap-4">
+              <span className="text-muted-foreground">Last active</span>
+              <span className="font-medium">{partnerStatus}</span>
+            </div>
+            <div className="flex items-center justify-between gap-4">
+              <span className="text-muted-foreground">Connection</span>
+              <span className="font-medium capitalize">{realtimeStatus}</span>
+            </div>
+            <div className="flex items-center justify-between gap-4">
+              <span className="text-muted-foreground">Conversation data size</span>
+              <span className="font-medium tabular-nums">{formattedConversationSize}</span>
+            </div>
+            <p className="text-xs text-muted-foreground">Size reflects the message data currently loaded on this device. Attached file storage is not included.</p>
+          </div>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }
