@@ -899,8 +899,12 @@ export function ShoeMessageApp() {
   }
 
   return (
-    <div className="flex h-dvh flex-col overflow-hidden bg-background text-foreground">
-      <div className="mx-auto flex h-full min-h-0 w-full max-w-3xl flex-col px-4 sm:px-7">
+    <div
+      className="relative flex h-dvh flex-col overflow-hidden bg-cover bg-center bg-no-repeat text-foreground"
+      style={{ backgroundImage: "url(/80956773dc9a4189484608b8011aec7a.jpg)" }}
+    >
+      <div aria-hidden="true" className="pointer-events-none absolute inset-0 bg-background/55 backdrop-blur-[1px]" />
+      <div className="relative z-10 mx-auto flex h-full min-h-0 w-full max-w-3xl flex-col px-4 sm:px-7">
         <header className="flex h-16 shrink-0 items-center justify-between border-b border-border">
           <Button
             type="button"
