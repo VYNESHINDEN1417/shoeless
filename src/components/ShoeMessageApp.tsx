@@ -130,7 +130,7 @@ function MessageAttachmentImage({ path, onDoubleTap }: { path: string; onDoubleT
   function handleImageTap(event: React.MouseEvent<HTMLButtonElement>) {
     event.stopPropagation();
     const now = Date.now();
-    if (lastTapRef.current !== null && now - lastTapRef.current < 320) {
+    if (lastTapRef.current !== null && now - lastTapRef.current < 650) {
       if (tapTimerRef.current !== null) window.clearTimeout(tapTimerRef.current);
       tapTimerRef.current = null;
       lastTapRef.current = null;
@@ -143,7 +143,7 @@ function MessageAttachmentImage({ path, onDoubleTap }: { path: string; onDoubleT
       setDialogOpen(true);
       lastTapRef.current = null;
       tapTimerRef.current = null;
-    }, 320);
+    }, 650);
   }
   const [imageUrl, setImageUrl] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
@@ -489,7 +489,7 @@ export function ShoeMessageApp() {
   function handleMessageTap(messageId: string) {
     const now = Date.now();
     const previousTap = messageTapRef.current;
-    if (previousTap?.messageId === messageId && now - previousTap.time < 350) {
+    if (previousTap?.messageId === messageId && now - previousTap.time < 650) {
       messageTapRef.current = null;
       void toggleHeartReaction(messageId);
       return;
@@ -499,7 +499,7 @@ export function ShoeMessageApp() {
       if (messageTapRef.current?.messageId === messageId && messageTapRef.current.time === now) {
         messageTapRef.current = null;
       }
-    }, 350);
+    }, 650);
   }
 
   async function handleShoeClick(shoeId: number) {
@@ -948,17 +948,15 @@ export function ShoeMessageApp() {
                         {formatTime(message.created_at)}
                       </time>
                     </div>
-                    {messageReactions.length > 0 ? (
-                      <button
-                        type="button"
-                        aria-label={ownHeart ? "Remove heart reaction" : "Add heart reaction"}
-                        onClick={() => void toggleHeartReaction(message.id)}
-                        className={`mt-1 inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[11px] shadow-sm transition-colors ${ownHeart ? "border-rose-300 bg-rose-50 text-rose-600 dark:border-rose-900 dark:bg-rose-950/40 dark:text-rose-300" : "border-border bg-card text-muted-foreground"}`}
-                      >
-                        <Heart aria-hidden="true" className="size-3" fill={ownHeart ? "currentColor" : "none"} />
-                        <span>{messageReactions.length}</span>
-                      </button>
-                    ) : null}
+                    <button
+                      type="button"
+                      aria-label={ownHeart ? "Remove heart reaction" : "Add heart reaction"}
+                      onClick={() => void toggleHeartReaction(message.id)}
+                      className={`mt-1 inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[11px] shadow-sm transition-colors ${ownHeart ? "border-rose-300 bg-rose-50 text-rose-600 dark:border-rose-900 dark:bg-rose-950/40 dark:text-rose-300" : "border-border bg-card text-muted-foreground"}`}
+                    >
+                      <Heart aria-hidden="true" className="size-3" fill={ownHeart ? "currentColor" : "none"} />
+                      <span>{messageReactions.length}</span>
+                    </button>
                     {isOwnMessage && message.id === lastSeenMessageId && partnerLastSeen ? (
                       <p className="mt-1 text-[10px] text-muted-foreground">
                         Seen {formatTime(partnerLastSeen)}
