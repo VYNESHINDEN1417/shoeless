@@ -8,6 +8,7 @@ import { supabase } from "@/integrations/supabase/client";
 import type { Tables } from "@/integrations/supabase/types";
 import {
   downloadImageAttachment,
+  isTemporaryImageExpired,
   uploadImageAttachment,
   validateImageFile,
 } from "@/lib/image-attachments";
@@ -155,6 +156,7 @@ function MessageAttachmentImage({ path, onDoubleTap }: { path: string; onDoubleT
   const [imageUrl, setImageUrl] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [unavailable, setUnavailable] = useState(false);
+  const [expired, setExpired] = useState(false);
 
   useEffect(() => {
     let active = true;
@@ -162,6 +164,12 @@ function MessageAttachmentImage({ path, onDoubleTap }: { path: string; onDoubleT
     setImageUrl(null);
     setLoading(true);
     setUnavailable(false);
+    setExpired(false);
+    if (isTemporaryImageExpired(path)) {
+      setExpired(true);
+      setLoading(false);
+      return () => { active = false; };
+    }
 
     void downloadImageAttachment(path)
       .then((blob) => {
@@ -172,7 +180,8 @@ function MessageAttachmentImage({ path, onDoubleTap }: { path: string; onDoubleT
       })
       .catch(() => {
         if (!active) return;
-        setUnavailable(true);
+        if (isTemporaryImageExpired(path)) setExpired(true);
+        else setUnavailable(true);
         setLoading(false);
       });
 
@@ -188,6 +197,10 @@ function MessageAttachmentImage({ path, onDoubleTap }: { path: string; onDoubleT
         Loading image…
       </div>
     );
+  }
+
+  if (expired) {
+    return <p className="my-2 rounded-sm border border-border/60 px-3 py-4 text-xs text-muted-foreground">Photo expired.</p>;
   }
 
   if (unavailable || !imageUrl) {
