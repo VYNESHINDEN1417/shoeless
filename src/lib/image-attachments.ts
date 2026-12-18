@@ -85,17 +85,14 @@ export async function uploadImageAttachment(file: File) {
   return finalPath;
 }
 
-export function isTemporaryImageAttachment(path: string) {
-  return path.startsWith("temporary/");
-}
 
 export function isTemporaryImageExpired(path: string, now = Date.now()) {
-  const match = path.match(/^temporary\\/(\\d+)-[0-9a-f-]{36}\\.(jpg|png|webp)$/i);
+  const match = path.match(/^temporary\/(\d+)-[0-9a-f-]{36}\.(jpg|png|webp)$/i);
   return Boolean(match && now >= Number(match[1]) + TEMPORARY_IMAGE_TTL_MS);
 }
 
 export async function downloadImageAttachment(path: string) {
-  if (!/^(?:[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\\.(jpg|png|webp)|temporary\\/\\d+-[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\\.(jpg|png|webp))$/i.test(path)) {
+  if (!/^(?:[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.(jpg|png|webp)|temporary\/\d+-[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.(jpg|png|webp))$/i.test(path)) {
     throw new Error("The image is unavailable.");
   }
 
