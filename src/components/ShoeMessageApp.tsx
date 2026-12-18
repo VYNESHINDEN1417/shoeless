@@ -130,7 +130,7 @@ function MessageAttachmentImage({ path, onDoubleTap }: { path: string; onDoubleT
   function handleImageTap(event: React.MouseEvent<HTMLButtonElement>) {
     event.stopPropagation();
     const now = Date.now();
-    if (lastTapRef.current !== null && now - lastTapRef.current < 320) {
+    if (lastTapRef.current !== null && now - lastTapRef.current < 650) {
       if (tapTimerRef.current !== null) window.clearTimeout(tapTimerRef.current);
       tapTimerRef.current = null;
       lastTapRef.current = null;
@@ -143,7 +143,7 @@ function MessageAttachmentImage({ path, onDoubleTap }: { path: string; onDoubleT
       setDialogOpen(true);
       lastTapRef.current = null;
       tapTimerRef.current = null;
-    }, 320);
+    }, 650);
   }
   const [imageUrl, setImageUrl] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
@@ -489,7 +489,7 @@ export function ShoeMessageApp() {
   function handleMessageTap(messageId: string) {
     const now = Date.now();
     const previousTap = messageTapRef.current;
-    if (previousTap?.messageId === messageId && now - previousTap.time < 350) {
+    if (previousTap?.messageId === messageId && now - previousTap.time < 650) {
       messageTapRef.current = null;
       void toggleHeartReaction(messageId);
       return;
@@ -499,7 +499,7 @@ export function ShoeMessageApp() {
       if (messageTapRef.current?.messageId === messageId && messageTapRef.current.time === now) {
         messageTapRef.current = null;
       }
-    }, 350);
+    }, 650);
   }
 
   async function handleShoeClick(shoeId: number) {
@@ -948,7 +948,7 @@ export function ShoeMessageApp() {
                         {formatTime(message.created_at)}
                       </time>
                     </div>
-                    {messageReactions.length > 0 ? (
+                    {true ? (
                       <button
                         type="button"
                         aria-label={ownHeart ? "Remove heart reaction" : "Add heart reaction"}
