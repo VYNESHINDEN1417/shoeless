@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ClipboardEvent, type DragEvent, type FormEvent } from "react";
-import { ArrowLeft, Check, Footprints, Heart, Settings as Gear, LoaderCircle, Paperclip, Send, X } from "lucide-react";
+import { ArrowLeft, Check, Footprints, Heart, Settings as Gear, LoaderCircle, Paperclip, Send, Trash2, X } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
@@ -126,13 +126,18 @@ function formatBytes(bytes: number) {
   return `${(bytes / (1024 * 1024 * 1024)).toFixed(2)} GB`;
 }
 
-function MessageAttachmentImage({ path, onDoubleTap }: { path: string; onDoubleTap: () => void }) {
+function MessageAttachmentImage({ path, onDoubleTap, canDelete, onDelete }: { path: string; onDoubleTap: () => void; canDelete: boolean; onDelete: () => Promise<void> }) {
   const [dialogOpen, setDialogOpen] = useState(false);
+  const [deletePanelOpen, setDeletePanelOpen] = useState(false);
+  const [deleting, setDeleting] = useState(false);
+  const longPressTimerRef = useRef<number | null>(null);
+  const suppressNextClickRef = useRef(false);
   const lastTapRef = useRef<number | null>(null);
   const tapTimerRef = useRef<number | null>(null);
 
   useEffect(() => () => {
     if (tapTimerRef.current !== null) window.clearTimeout(tapTimerRef.current);
+    if (longPressTimerRef.current !== null) window.clearTimeout(longPressTimerRef.current);
   }, []);
 
   useEffect(() => {
@@ -147,8 +152,33 @@ function MessageAttachmentImage({ path, onDoubleTap }: { path: string; onDoubleT
     return () => window.clearInterval(expiryCheck);
   }, [path]);
 
+  function startLongPress(event: React.PointerEvent<HTMLButtonElement>) {
+    if (!canDelete || event.pointerType === "mouse" && event.button !== 0) return;
+    if (longPressTimerRef.current !== null) window.clearTimeout(longPressTimerRef.current);
+    longPressTimerRef.current = window.setTimeout(() => {
+      suppressNextClickRef.current = true;
+      if (tapTimerRef.current !== null) window.clearTimeout(tapTimerRef.current);
+      tapTimerRef.current = null;
+      lastTapRef.current = null;
+      setDialogOpen(false);
+      setDeletePanelOpen(true);
+      longPressTimerRef.current = null;
+    }, 550);
+  }
+
+  function endLongPress() {
+    if (longPressTimerRef.current !== null) {
+      window.clearTimeout(longPressTimerRef.current);
+      longPressTimerRef.current = null;
+    }
+  }
+
   function handleImageTap(event: React.MouseEvent<HTMLButtonElement>) {
     event.stopPropagation();
+    if (suppressNextClickRef.current) {
+      suppressNextClickRef.current = false;
+      return;
+    }
     const now = Date.now();
     if (lastTapRef.current !== null && now - lastTapRef.current < 650) {
       if (tapTimerRef.current !== null) window.clearTimeout(tapTimerRef.current);
@@ -224,12 +254,17 @@ function MessageAttachmentImage({ path, onDoubleTap }: { path: string; onDoubleT
   }
 
   return (
-    <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
+    <div className="relative my-2 w-fit max-w-full">
       <button
         type="button"
-        aria-label="Open image full screen or double-tap to heart"
+        aria-label="Open image full screen or double-tap to heart; long-press to delete your image"
+        onPointerDown={startLongPress}
+        onPointerUp={endLongPress}
+        onPointerLeave={endLongPress}
+        onPointerCancel={endLongPress}
+        onContextMenu={(event) => { event.preventDefault(); if (canDelete) setDeletePanelOpen(true); }}
         onClick={handleImageTap}
-        className="my-2 block max-w-full touch-manipulation cursor-zoom-in overflow-hidden rounded-sm focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
+        className="block max-w-full touch-manipulation cursor-zoom-in overflow-hidden rounded-sm focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
       >
         <img
           src={imageUrl}
@@ -237,18 +272,48 @@ function MessageAttachmentImage({ path, onDoubleTap }: { path: string; onDoubleT
           width={640}
           height={480}
           loading="lazy"
-          className="max-h-72 max-w-full rounded-sm object-contain"
+          draggable={false}
+          className="max-h-72 max-w-full select-none rounded-sm object-contain"
         />
       </button>
-      <DialogContent className="grid max-h-[96dvh] w-[96vw] max-w-6xl place-items-center border-0 bg-black/95 p-2 text-white sm:rounded-md">
-        <DialogTitle className="sr-only">Image attachment</DialogTitle>
-        <img
-          src={imageUrl}
-          alt="Full-size image attachment"
-          className="max-h-[88dvh] max-w-full object-contain"
-        />
-      </DialogContent>
-    </Dialog>
+      {deletePanelOpen && canDelete ? (
+        <div role="dialog" aria-label="Image actions" className="absolute right-2 top-2 z-20 flex items-center gap-2 rounded-md border border-border bg-background p-2 shadow-xl">
+          <span className="px-1 text-xs text-muted-foreground">Image options</span>
+          <Button
+            type="button"
+            size="sm"
+            variant="destructive"
+            disabled={deleting}
+            onClick={async (event) => {
+              event.stopPropagation();
+              setDeleting(true);
+              try {
+                await onDelete();
+                setDeletePanelOpen(false);
+              } finally {
+                setDeleting(false);
+              }
+            }}
+          >
+            {deleting ? <LoaderCircle className="mr-1 size-3 animate-spin" /> : <Trash2 className="mr-1 size-3" />}
+            Delete
+          </Button>
+          <Button type="button" size="sm" variant="ghost" disabled={deleting} onClick={() => setDeletePanelOpen(false)}>
+            Cancel
+          </Button>
+        </div>
+      ) : null}
+      <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
+        <DialogContent className="grid max-h-[96dvh] w-[96vw] max-w-6xl place-items-center border-0 bg-black/95 p-2 text-white sm:rounded-md">
+          <DialogTitle className="sr-only">Image attachment</DialogTitle>
+          <img
+            src={imageUrl}
+            alt="Full-size image attachment"
+            className="max-h-[88dvh] max-w-full object-contain"
+          />
+        </DialogContent>
+      </Dialog>
+    </div>
   );
 }
 
@@ -525,6 +590,29 @@ export function ShoeMessageApp() {
     } catch {
       return false;
     }
+  }
+
+  async function deleteImageMessage(message: ShoeMessageRow) {
+    if (!message.attachment_path || !senderId || message.sender_id !== senderId) return;
+    setConversationError("");
+    const { error: storageError } = await supabase.storage
+      .from("shoe-attachments")
+      .remove([message.attachment_path]);
+    if (storageError) {
+      setConversationError(`The image could not be deleted: ${storageError.message}`);
+      throw storageError;
+    }
+
+    const { error: messageError } = await supabase
+      .from("shoe_messages")
+      .delete()
+      .eq("id", message.id)
+      .eq("sender_id", senderId);
+    if (messageError) {
+      setConversationError(`The image file was removed, but its message could not be deleted: ${messageError.message}`);
+      throw messageError;
+    }
+    setMessages((current) => current.filter((item) => item.id !== message.id));
   }
 
   async function toggleHeartReaction(messageId: string) {
@@ -1024,7 +1112,7 @@ export function ShoeMessageApp() {
                       onClick={() => handleMessageTap(message.id)}
                     >
                       {message.attachment_path ? (
-                        <MessageAttachmentImage path={message.attachment_path} onDoubleTap={() => void toggleHeartReaction(message.id)} />
+                        <MessageAttachmentImage path={message.attachment_path} canDelete={isOwnMessage} onDelete={() => deleteImageMessage(message)} onDoubleTap={() => void toggleHeartReaction(message.id)} />
                       ) : null}
                       {!isImageOnlyMessage ? (
                         <p className="whitespace-pre-wrap break-words text-sm">{displayedText}</p>
