@@ -15,7 +15,6 @@ import { advanceRevealClick, isAllowedUsername, SECOND_ACCESS_ID, SHOE_MESSAGES 
 
 const SHOE_IMAGE = "https://shoeless.vercel.app/20261208_105117.png?v=2";
 type ShoeMessageRow = Tables<"shoe_messages">;
-type ShoeReactionRow = Tables<"shoe_message_reactions">;
 type Screen = "login" | "catalogue" | "conversation";
 
 const SENDER_STORAGE_KEY = "shoeshoe-sender-id";
@@ -43,11 +42,28 @@ function sortMessages(messages: ShoeMessageRow[]) {
   });
 }
 
-function mergeReactions(existing: ShoeReactionRow[], incoming: ShoeReactionRow[]) {
-  const rows = new Map<string, ShoeReactionRow>();
-  for (const reaction of existing) rows.set(reaction.id, reaction);
-  for (const reaction of incoming) rows.set(reaction.id, reaction);
-  return Array.from(rows.values());
+const REACTION_EVENT_PREFIX = "__SHOESHOE_REACTION__:";
+
+function parseReactionEvent(message: ShoeMessageRow) {
+  if (message.shoe_id !== null || message.attachment_path !== null) return null;
+  const match = message.content.match(/^__SHOESHOE_REACTION__:(heart|unheart):([0-9a-f-]{36})$/i);
+  if (!match) return null;
+  return { action: match[1] as "heart" | "unheart", messageId: match[2] };
+}
+
+function getActiveReactions(messages: ShoeMessageRow[]) {
+  const active = new Map<string, { message_id: string; sender_id: string; reaction: "heart" }>();
+  for (const message of messages) {
+    const event = parseReactionEvent(message);
+    if (!event) continue;
+    const key = `${event.messageId}:${message.sender_id}`;
+    if (event.action === "heart") {
+      active.set(key, { message_id: event.messageId, sender_id: message.sender_id, reaction: "heart" });
+    } else {
+      active.delete(key);
+    }
+  }
+  return Array.from(active.values());
 }
 
 function mergeMessages(existing: ShoeMessageRow[], incoming: ShoeMessageRow[]) {
@@ -215,7 +231,6 @@ export function ShoeMessageApp() {
   const [partnerLastSeen, setPartnerLastSeen] = useState<string | null>(null);
   const [completedIconClicks, setCompletedIconClicks] = useState(0);
   const [messages, setMessages] = useState<ShoeMessageRow[]>([]);
-  const [reactions, setReactions] = useState<ShoeReactionRow[]>([]);
   const messageTapRef = useRef<{ messageId: string; time: number } | null>(null);
   const reactionLocksRef = useRef<Set<string>>(new Set());
   const [reply, setReply] = useState("");
@@ -375,23 +390,6 @@ export function ShoeMessageApp() {
           setMessages((current) => mergeMessages(current, [payload.new as ShoeMessageRow]));
         },
       )
-      .on(
-        "postgres_changes",
-        { event: "INSERT", schema: "public", table: "shoe_message_reactions" },
-        (payload) => {
-          if (!active) return;
-          setReactions((current) => mergeReactions(current, [payload.new as ShoeReactionRow]));
-        },
-      )
-      .on(
-        "postgres_changes",
-        { event: "DELETE", schema: "public", table: "shoe_message_reactions" },
-        (payload) => {
-          if (!active) return;
-          const deleted = payload.old as Partial<ShoeReactionRow>;
-          if (deleted.id) setReactions((current) => current.filter((reaction) => reaction.id !== deleted.id));
-        },
-      )
       .subscribe((status) => {
         if (!active) return;
         if (status === "SUBSCRIBED") setRealtimeStatus("live");
@@ -412,18 +410,6 @@ export function ShoeMessageApp() {
           setMessages((current) => mergeMessages(current, data ?? []));
         }
         setLoadingMessages(false);
-      });
-
-    void supabase
-      .from("shoe_message_reactions")
-      .select("id, message_id, sender_id, reaction, created_at")
-      .then(({ data, error }) => {
-        if (!active) return;
-        if (error) {
-          setConversationError((current) => current || "Message reactions could not be loaded.");
-        } else {
-          setReactions((current) => mergeReactions(current, data ?? []));
-        }
       });
 
     return () => {
@@ -458,42 +444,27 @@ export function ShoeMessageApp() {
   async function toggleHeartReaction(messageId: string) {
     if (!senderId || reactionLocksRef.current.has(messageId)) return;
     reactionLocksRef.current.add(messageId);
-    const existing = reactions.find(
+    const alreadyReacted = getActiveReactions(messages).some(
       (reaction) => reaction.message_id === messageId && reaction.sender_id === senderId,
     );
+    const action = alreadyReacted ? "unheart" : "heart";
 
     try {
-      if (existing) {
-        const { error } = await supabase
-          .from("shoe_message_reactions")
-          .delete()
-          .eq("id", existing.id);
-        if (error) {
-          setConversationError("The heart reaction could not be removed. Please try again.");
-        } else {
-          setReactions((current) => current.filter((reaction) => reaction.id !== existing.id));
-        }
+      const { data, error } = await supabase
+        .from("shoe_messages")
+        .insert({
+          content: `${REACTION_EVENT_PREFIX}${action}:${messageId}`,
+          shoe_id: null,
+          sender_id: senderId,
+          attachment_path: null,
+        })
+        .select("id, content, shoe_id, sender_id, created_at, attachment_path")
+        .single();
+
+      if (error || !data) {
+        setConversationError("The heart reaction could not be updated. Please try again.");
       } else {
-        const { data, error } = await supabase
-          .from("shoe_message_reactions")
-          .insert({ message_id: messageId, sender_id: senderId, reaction: "heart" })
-          .select("id, message_id, sender_id, reaction, created_at")
-          .single();
-        if (error) {
-          if (error.code === "23505") {
-            const { data: currentReaction } = await supabase
-              .from("shoe_message_reactions")
-              .select("id, message_id, sender_id, reaction, created_at")
-              .eq("message_id", messageId)
-              .eq("sender_id", senderId)
-              .maybeSingle();
-            if (currentReaction) setReactions((current) => mergeReactions(current, [currentReaction]));
-          } else {
-            setConversationError("The heart reaction could not be added. Please try again.");
-          }
-        } else if (data) {
-          setReactions((current) => mergeReactions(current, [data]));
-        }
+        setMessages((current) => mergeMessages(current, [data]));
       }
     } catch {
       setConversationError("The heart reaction could not be updated. Please try again.");
@@ -647,8 +618,10 @@ export function ShoeMessageApp() {
     }
   }
 
+  const visibleMessages = messages.filter((message) => !parseReactionEvent(message));
+  const reactions = getActiveReactions(messages);
   const partnerReadTimestamp = partnerLastSeen ? new Date(partnerLastSeen).getTime() : Number.NaN;
-  const lastSeenMessageId = messages.reduce<string | null>((lastSeenId, message) => {
+  const lastSeenMessageId = visibleMessages.reduce<string | null>((lastSeenId, message) => {
     const messageAccount = message.sender_id.startsWith("222222:") ? "222222" : "042521";
     return messageAccount === activeAccount && Number.isFinite(partnerReadTimestamp) &&
       new Date(message.created_at).getTime() <= partnerReadTimestamp
@@ -893,19 +866,19 @@ export function ShoeMessageApp() {
         </header>
 
         <main className="flex min-h-0 flex-1 flex-col pt-7">
-          {(messages.length > 0 || loadingMessages || conversationError) ? (
+          {(visibleMessages.length > 0 || loadingMessages || conversationError) ? (
           <div
             ref={messagesRef}
             role="log"
             aria-label="Conversation messages"
             aria-live="polite"
-            className={`flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto overscroll-contain ${messages.length > 0 ? "border-y border-border py-5" : ""}`}
+            className={`flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto overscroll-contain ${visibleMessages.length > 0 ? "border-y border-border py-5" : ""}`}
           >
-            {loadingMessages && messages.length === 0 ? (
+            {loadingMessages && visibleMessages.length === 0 ? (
               <p className="m-auto text-sm text-muted-foreground">Loading conversation…</p>
             ) : null}
 
-            {messages.map((message, index) => {
+            {visibleMessages.map((message, index) => {
               const messageDay = getMessageDayKey(message.created_at);
               const previousDay = index > 0 ? getMessageDayKey(messages[index - 1].created_at) : null;
               const startsNewDay = messageDay !== previousDay;
