@@ -600,12 +600,15 @@ export function ShoeMessageApp() {
 
     // Remove the Storage object while its message row still exists, because the
     // Storage DELETE policy verifies that the object is referenced by this table.
-    const { error: storageError } = await supabase.storage
+    const { data: removedObjects, error: storageError } = await supabase.storage
       .from("shoe-attachments")
       .remove([message.attachment_path]);
-    if (storageError) {
-      setConversationError(`The image could not be deleted: ${storageError.message}`);
-      throw storageError;
+    if (storageError || !removedObjects?.some((object) => object.name === message.attachment_path)) {
+      const deletionError = storageError ?? new Error(
+        "Supabase did not confirm that the image file was removed. Check the Storage DELETE policy in the correct project."
+      );
+      setConversationError(`The image could not be deleted: ${deletionError.message}`);
+      throw deletionError;
     }
 
     // PostgREST can return no error when RLS filters every row from a DELETE.
