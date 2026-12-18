@@ -781,8 +781,8 @@ export function ShoeMessageApp() {
     return (
       <div className="min-h-screen bg-background text-foreground">
         <div className="mx-auto max-w-7xl px-4 sm:px-7 lg:px-10">
-          <header className="flex h-16 items-center justify-between border-b border-border">
-            <div className="min-w-0"><span className="text-lg font-semibold lowercase tracking-normal">shoeshoe</span><p className="text-[10px] text-muted-foreground">{partnerStatus}</p></div>
+          <header className="flex h-12 items-center justify-between border-b border-border">
+            <div className="min-w-0"><span className="text-lg font-semibold lowercase tracking-normal">shoeshoe</span></div>
             <Button
               type="button"
               variant="ghost"
