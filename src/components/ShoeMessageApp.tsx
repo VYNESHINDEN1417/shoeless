@@ -138,8 +138,12 @@ function MessageAttachmentImage({ path, onDoubleTap }: { path: string; onDoubleT
   useEffect(() => {
     if (!path.startsWith("temporary/")) return;
     const expiryCheck = window.setInterval(() => {
-      if (isTemporaryImageExpired(path)) setExpired(true);
-    }, 15000);
+      if (isTemporaryImageExpired(path)) {
+        setExpired(true);
+        setImageUrl(null);
+        setDialogOpen(false);
+      }
+    }, 5000);
     return () => window.clearInterval(expiryCheck);
   }, [path]);
 
