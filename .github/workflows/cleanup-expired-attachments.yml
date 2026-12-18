@@ -22,7 +22,7 @@ jobs:
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SHOELESS_SUPABASE_SERVICE_ROLE_KEY }}
         run: |
           if [ -z "$SUPABASE_URL" ] || [ -z "$SUPABASE_SERVICE_ROLE_KEY" ]; then
-            echo "::error::Configure SHO ELESS_SUPABASE_URL and SHO ELESS_SUPABASE_SERVICE_ROLE_KEY repository secrets."
+            echo "::error::Configure SHOELESS_SUPABASE_URL and SHOELESS_SUPABASE_SERVICE_ROLE_KEY repository secrets."
             exit 1
           fi
           npm install --no-save @supabase/supabase-js@2
