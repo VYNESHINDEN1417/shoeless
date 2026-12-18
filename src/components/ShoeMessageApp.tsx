@@ -118,6 +118,13 @@ function formatTime(createdAt: string) {
   }).format(new Date(createdAt));
 }
 
+function formatBytes(bytes: number) {
+  if (bytes < 1024) return `${bytes} B`;
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+  if (bytes < 1024 * 1024 * 1024) return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
+  return `${(bytes / (1024 * 1024 * 1024)).toFixed(2)} GB`;
+}
+
 function MessageAttachmentImage({ path, onDoubleTap }: { path: string; onDoubleTap: () => void }) {
   const [dialogOpen, setDialogOpen] = useState(false);
   const lastTapRef = useRef<number | null>(null);
@@ -230,6 +237,12 @@ export function ShoeMessageApp() {
   const [partnerStatus, setPartnerStatus] = useState("Checking...");
   const [partnerLastSeen, setPartnerLastSeen] = useState<string | null>(null);
   const [conversationSettingsOpen, setConversationSettingsOpen] = useState(false);
+  const [conversationSize, setConversationSize] = useState<{
+    database_bytes: number;
+    attachment_bytes: number;
+    total_bytes: number;
+  } | null>(null);
+  const [conversationSizeLoading, setConversationSizeLoading] = useState(false);
   const [completedIconClicks, setCompletedIconClicks] = useState(0);
   const [messages, setMessages] = useState<ShoeMessageRow[]>([]);
   const messageTapRef = useRef<{ messageId: string; time: number } | null>(null);
@@ -381,14 +394,37 @@ export function ShoeMessageApp() {
     setConversationError("");
     setRealtimeStatus("connecting");
 
+    const refreshConversationSize = async () => {
+      const { data, error } = await supabase.rpc("get_shoe_conversation_size");
+      if (!active) return;
+      if (error || !data?.[0]) {
+        setConversationSize(null);
+      } else {
+        setConversationSize(data[0]);
+      }
+      setConversationSizeLoading(false);
+    };
+
+    setConversationSizeLoading(true);
+    void refreshConversationSize();
+    const sizeRefreshInterval = window.setInterval(() => {
+      if (document.visibilityState === "visible") void refreshConversationSize();
+    }, 30000);
+
     const channel = supabase
       .channel(`shoe-message-feed-${Date.now()}-${Math.random().toString(36).slice(2)}`)
       .on(
         "postgres_changes",
-        { event: "INSERT", schema: "public", table: "shoe_messages" },
+        { event: "*", schema: "public", table: "shoe_messages" },
         (payload) => {
           if (!active) return;
-          setMessages((current) => mergeMessages(current, [payload.new as ShoeMessageRow]));
+          if (payload.eventType === "DELETE") {
+            const deletedId = (payload.old as Partial<ShoeMessageRow>).id;
+            if (deletedId) setMessages((current) => current.filter((message) => message.id !== deletedId));
+          } else {
+            setMessages((current) => mergeMessages(current, [payload.new as ShoeMessageRow]));
+          }
+          void refreshConversationSize();
         },
       )
       .subscribe((status) => {
@@ -415,6 +451,7 @@ export function ShoeMessageApp() {
 
     return () => {
       active = false;
+      window.clearInterval(sizeRefreshInterval);
       void supabase.removeChannel(channel);
     };
   }, [screen, senderId, reloadAttempt]);
@@ -634,14 +671,11 @@ export function ShoeMessageApp() {
 
   const visibleMessages = messages.filter((message) => !parseReactionEvent(message));
   const conversationPartnerName = activeAccount === "222222" ? "MAMI" : "DADI";
-  const conversationDataSize = new Blob([JSON.stringify(messages)]).size;
-  const formattedConversationSize = conversationDataSize < 1024
-    ? `${conversationDataSize} B`
-    : conversationDataSize < 1024 * 1024
-      ? `${(conversationDataSize / 1024).toFixed(1)} KB`
-      : conversationDataSize < 1024 * 1024 * 1024
-        ? `${(conversationDataSize / (1024 * 1024)).toFixed(2)} MB`
-        : `${(conversationDataSize / (1024 * 1024 * 1024)).toFixed(2)} GB`;
+  const formattedConversationSize = conversationSize
+    ? formatBytes(conversationSize.total_bytes)
+    : conversationSizeLoading
+      ? "Calculating…"
+      : "Unavailable";
   const reactions = getActiveReactions(messages);
   const partnerReadTimestamp = partnerLastSeen ? new Date(partnerLastSeen).getTime() : Number.NaN;
   const lastSeenMessageId = visibleMessages.reduce<string | null>((lastSeenId, message) => {
@@ -1135,10 +1169,16 @@ export function ShoeMessageApp() {
               <span className="font-medium capitalize">{realtimeStatus}</span>
             </div>
             <div className="flex items-center justify-between gap-4">
-              <span className="text-muted-foreground">Conversation data size</span>
+              <span className="text-muted-foreground">Conversation storage</span>
               <span className="font-medium tabular-nums">{formattedConversationSize}</span>
             </div>
-            <p className="text-xs text-muted-foreground">Size reflects the message data currently loaded on this device. Attached file storage is not included.</p>
+            {conversationSize ? (
+              <div className="flex items-center justify-between gap-4 text-xs text-muted-foreground">
+                <span>Database · Attachments</span>
+                <span className="tabular-nums">{formatBytes(conversationSize.database_bytes)} · {formatBytes(conversationSize.attachment_bytes)}</span>
+              </div>
+            ) : null}
+            <p className="text-xs text-muted-foreground">Live Supabase size: database table, indexes and attachment metadata, plus the actual stored image bytes. Refreshes when the conversation changes and periodically while open.</p>
           </div>
         </DialogContent>
       </Dialog>
