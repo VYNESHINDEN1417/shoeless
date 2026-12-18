@@ -290,6 +290,8 @@ function MessageAttachmentImage({ path, onDoubleTap, canDelete, onDelete }: { pa
               try {
                 await onDelete();
                 setDeletePanelOpen(false);
+              } catch {
+                // The parent displays the specific deletion error in the conversation.
               } finally {
                 setDeleting(false);
               }
