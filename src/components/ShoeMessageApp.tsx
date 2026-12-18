@@ -682,8 +682,9 @@ export function ShoeMessageApp() {
       try {
         attachmentPath = await uploadImageAttachment(selectedImage);
         setUploadedImagePath(attachmentPath);
-      } catch {
-        setAttachmentError("The image could not be uploaded. Your selection is saved; retry to send it.");
+      } catch (error) {
+        const detail = error instanceof Error ? error.message : "Unknown upload error.";
+        setAttachmentError(`Upload failed: ${detail}`);
         setIsSending(false);
         return;
       }
