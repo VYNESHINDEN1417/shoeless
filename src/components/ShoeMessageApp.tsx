@@ -277,15 +277,21 @@ function MessageAttachmentImage({ path, onDoubleTap, canDelete, onDelete }: { pa
         />
       </button>
       {deletePanelOpen && canDelete ? (
-        <div role="dialog" aria-label="Image actions" className="absolute right-2 top-2 z-20 flex items-center gap-2 rounded-md border border-border bg-background p-2 shadow-xl">
+        <div
+          role="dialog"
+          aria-label="Image actions"
+          onPointerDown={(event) => event.stopPropagation()}
+          onClick={(event) => event.stopPropagation()}
+          className="absolute right-2 top-2 z-30 flex items-center gap-2 rounded-md border border-border bg-background p-2 shadow-xl"
+        >
           <span className="px-1 text-xs text-muted-foreground">Image options</span>
-          <Button
+          <button
             type="button"
-            size="sm"
-            variant="destructive"
             disabled={deleting}
             onClick={async (event) => {
+              event.preventDefault();
               event.stopPropagation();
+              if (deleting) return;
               setDeleting(true);
               try {
                 await onDelete();
@@ -296,13 +302,23 @@ function MessageAttachmentImage({ path, onDoubleTap, canDelete, onDelete }: { pa
                 setDeleting(false);
               }
             }}
+            className="inline-flex h-9 items-center justify-center rounded-md bg-destructive px-3 text-sm font-medium text-destructive-foreground shadow-sm disabled:pointer-events-none disabled:opacity-50"
           >
             {deleting ? <LoaderCircle className="mr-1 size-3 animate-spin" /> : <Trash2 className="mr-1 size-3" />}
             Delete
-          </Button>
-          <Button type="button" size="sm" variant="ghost" disabled={deleting} onClick={() => setDeletePanelOpen(false)}>
+          </button>
+          <button
+            type="button"
+            disabled={deleting}
+            onClick={(event) => {
+              event.preventDefault();
+              event.stopPropagation();
+              setDeletePanelOpen(false);
+            }}
+            className="inline-flex h-9 items-center justify-center rounded-md px-3 text-sm font-medium text-muted-foreground hover:bg-accent disabled:pointer-events-none disabled:opacity-50"
+          >
             Cancel
-          </Button>
+          </button>
         </div>
       ) : null}
       <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
