@@ -339,6 +339,29 @@ function MessageAttachmentImage({ path, onDoubleTap, canDelete, onDelete }: { pa
   );
 }
 
+
+function MessageDeletePanel({ onDelete, onClose }: { onDelete: () => Promise<void>; onClose: () => void }) {
+  const [deleting, setDeleting] = useState(false);
+  const [deleteError, setDeleteError] = useState("");
+  return (
+    <div role="dialog" aria-label="Message actions" onPointerDown={(event) => event.stopPropagation()} onClick={(event) => event.stopPropagation()} className="absolute right-2 top-2 z-30 flex items-center gap-2 rounded-md border border-border bg-background p-2 text-left shadow-xl">
+      <span className="px-1 text-xs text-muted-foreground">Message options</span>
+      <button type="button" disabled={deleting} onClick={async (event) => {
+        event.preventDefault(); event.stopPropagation();
+        if (deleting) return;
+        setDeleteError(""); setDeleting(true);
+        try { await onDelete(); onClose(); }
+        catch (error) { setDeleteError(error instanceof Error ? error.message : "Deletion failed. Check the conversation error for details."); }
+        finally { setDeleting(false); }
+      }} className="inline-flex h-9 items-center justify-center rounded-md bg-destructive px-3 text-sm font-medium text-destructive-foreground shadow-sm disabled:pointer-events-none disabled:opacity-50">
+        {deleting ? <LoaderCircle className="mr-1 size-3 animate-spin" /> : <Trash2 className="mr-1 size-3" />}Delete
+      </button>
+      <button type="button" disabled={deleting} onClick={(event) => { event.preventDefault(); event.stopPropagation(); onClose(); }} className="inline-flex h-9 items-center justify-center rounded-md px-3 text-sm font-medium text-muted-foreground hover:bg-accent disabled:pointer-events-none disabled:opacity-50">Cancel</button>
+      {deleteError ? <p role="alert" className="absolute right-0 top-full mt-2 w-64 rounded-md border border-destructive/40 bg-background p-2 text-left text-xs text-destructive shadow-lg">{deleteError}</p> : null}
+    </div>
+  );
+}
+
 export function ShoeMessageApp() {
   const [screen, setScreen] = useState<Screen>("login");
   const [username, setUsername] = useState("");
@@ -362,6 +385,9 @@ export function ShoeMessageApp() {
   const [activeConversationTitle, setActiveConversationTitle] = useState("General");
   const [newConversationTitle, setNewConversationTitle] = useState("");
   const messageTapRef = useRef<{ messageId: string; time: number } | null>(null);
+  const messageLongPressTimerRef = useRef<number | null>(null);
+  const suppressMessageClickRef = useRef(false);
+  const [openDeletePanelMessageId, setOpenDeletePanelMessageId] = useState<string | null>(null);
   const reactionLocksRef = useRef<Set<string>>(new Set());
   const [reply, setReply] = useState("");
   const [selectedImage, setSelectedImage] = useState<File | null>(null);
@@ -704,7 +730,29 @@ export function ShoeMessageApp() {
     }
   }
 
+  function startMessageLongPress(messageId: string, event: React.PointerEvent<HTMLDivElement>) {
+    if (event.pointerType === "mouse" && event.button !== 0) return;
+    if (messageLongPressTimerRef.current !== null) window.clearTimeout(messageLongPressTimerRef.current);
+    messageLongPressTimerRef.current = window.setTimeout(() => {
+      suppressMessageClickRef.current = true;
+      if (messageTapRef.current?.messageId === messageId) messageTapRef.current = null;
+      setOpenDeletePanelMessageId(messageId);
+      messageLongPressTimerRef.current = null;
+    }, 550);
+  }
+
+  function endMessageLongPress() {
+    if (messageLongPressTimerRef.current !== null) {
+      window.clearTimeout(messageLongPressTimerRef.current);
+      messageLongPressTimerRef.current = null;
+    }
+  }
+
   function handleMessageTap(messageId: string) {
+    if (suppressMessageClickRef.current) {
+      suppressMessageClickRef.current = false;
+      return;
+    }
     const now = Date.now();
     const previousTap = messageTapRef.current;
     if (previousTap?.messageId === messageId && now - previousTap.time < 650) {
@@ -1242,9 +1290,17 @@ export function ShoeMessageApp() {
                       {isOwnMessage ? `You · ${activeAccount}` : message.sender_id.startsWith("222222:") ? "222222" : "042521"}
                     </p>
                     <div
-                      className={`touch-manipulation rounded-sm px-3 py-2.5 ${isOwnMessage ? "bg-primary text-primary-foreground" : "bg-secondary text-secondary-foreground"}`}
+                      className={`relative touch-manipulation rounded-sm px-3 py-2.5 ${isOwnMessage ? "bg-primary text-primary-foreground" : "bg-secondary text-secondary-foreground"}`}
+                      onPointerDown={(event) => startMessageLongPress(message.id, event)}
+                      onPointerUp={endMessageLongPress}
+                      onPointerLeave={endMessageLongPress}
+                      onPointerCancel={endMessageLongPress}
+                      onContextMenu={(event) => { event.preventDefault(); setOpenDeletePanelMessageId(message.id); }}
                       onClick={() => handleMessageTap(message.id)}
                     >
+                      {openDeletePanelMessageId === message.id ? (
+                        <MessageDeletePanel onDelete={() => deleteMessage(message)} onClose={() => setOpenDeletePanelMessageId(null)} />
+                      ) : null}
                       {message.attachment_path ? (
                         <MessageAttachmentImage path={message.attachment_path} canDelete={true} onDelete={() => deleteMessage(message)} onDoubleTap={() => void toggleHeartReaction(message.id)} />
                       ) : null}
@@ -1257,18 +1313,7 @@ export function ShoeMessageApp() {
                       >
                         {formatTime(message.created_at)}
                       </time>
-                      <button
-                        type="button"
-                        aria-label="Delete this message"
-                        title="Delete message"
-                        onClick={() => {
-                          if (window.confirm("Permanently delete this message?")) void deleteMessage(message);
-                        }}
-                        className={`mt-2 inline-flex items-center gap-1 rounded-sm px-2 py-1 text-[10px] ${isOwnMessage ? "text-primary-foreground/75 hover:bg-primary-foreground/10" : "text-muted-foreground hover:bg-background/60"}`}
-                      >
-                        <Trash2 aria-hidden="true" className="size-3" />
-                        Delete
-                      </button>
+
                     </div>
 {messageReactions.length > 0 ? (
                       <button
