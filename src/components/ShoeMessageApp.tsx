@@ -50,7 +50,7 @@ function parseReactionEvent(message: ShoeMessageRow) {
   if (message.shoe_id !== null || message.attachment_path !== null) return null;
   const match = message.content.match(/^__SHOESHOE_REACTION__:(heart|unheart):([0-9a-f-]{36})$/i);
   if (!match) return null;
-  return { action: match[1] as "heart" | "unheart", messageId: match[2] };
+  return { action: match[1] as "heart" | "unheart", messageId: match[2]! };
 }
 
 function getActiveReactions(messages: ShoeMessageRow[]) {
@@ -1207,7 +1207,7 @@ export function ShoeMessageApp() {
 
             {visibleMessages.map((message, index) => {
               const messageDay = getMessageDayKey(message.created_at);
-              const previousDay = index > 0 ? getMessageDayKey(messages[index - 1].created_at) : null;
+              const previousDay = index > 0 ? getMessageDayKey(visibleMessages[index - 1]?.created_at ?? message.created_at) : null;
               const startsNewDay = messageDay !== previousDay;
               const isOwnMessage = (message.sender_id.startsWith("222222:") ? "222222" : "042521") === activeAccount;
               const displayedText =
