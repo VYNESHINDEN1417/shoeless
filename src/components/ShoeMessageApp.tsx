@@ -90,6 +90,13 @@ function formatLastSeen(lastSeen: string | null) {
   return `Active ${elapsedDays} days ago`;
 }
 
+function getMessageAccountId(senderId: string) {
+  // 042521 messages created before account prefixes were introduced use a bare UUID.
+  if (senderId === "222222" || senderId.startsWith("222222:")) return "222222";
+  if (senderId === "042521" || senderId.startsWith("042521:")) return "042521";
+  return "042521";
+}
+
 function getMessageDayKey(createdAt: string) {
   const date = new Date(createdAt);
   return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
@@ -1325,7 +1332,7 @@ export function ShoeMessageApp() {
             role="log"
             aria-label="Conversation messages"
             aria-live="polite"
-            className={`flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto overscroll-contain ${visibleMessages.length > 0 ? "border-y border-border py-5" : ""}`}
+            className={`flex min-h-0 flex-1 flex-col gap-0 overflow-y-auto overscroll-contain ${visibleMessages.length > 0 ? "border-y border-border py-5" : ""}`}
           >
             {loadingMessages && visibleMessages.length === 0 ? (
               <p className="m-auto text-sm text-muted-foreground">Loading conversation…</p>
@@ -1336,13 +1343,12 @@ export function ShoeMessageApp() {
               const previousMessage = index > 0 ? visibleMessages[index - 1] : null;
               const previousDay = previousMessage ? getMessageDayKey(previousMessage.created_at) : null;
               const startsNewDay = messageDay !== previousDay;
-              const messageAccountId = message.sender_id.startsWith("222222:") ? "222222" : "042521";
+              const messageAccountId = getMessageAccountId(message.sender_id);
               const previousMessageAccountId = previousMessage
-                ? previousMessage.sender_id.startsWith("222222:") ? "222222" : "042521"
+                ? getMessageAccountId(previousMessage.sender_id)
                 : null;
               const isOwnMessage = message.sender_id === senderId || messageAccountId === activeAccount;
-              // Sender UUIDs are device-local. Group by the logged-in account instead,
-              // so messages from the same account remain one sequence across devices.
+              // Sender UUIDs are device-local. Group by account identity, never device UUID.
               const sameSenderAsPrevious = previousMessageAccountId === messageAccountId;
               const elapsedSincePrevious = previousMessage
                 ? new Date(message.created_at).getTime() - new Date(previousMessage.created_at).getTime()
@@ -1360,7 +1366,7 @@ export function ShoeMessageApp() {
               );
               const ownHeart = messageReactions.some((reaction) => reaction.sender_id === senderId);
               return (
-                <div key={message.id} className={continuesSequence ? "-mt-4 space-y-1" : "space-y-5"}>
+                <div key={message.id} className={continuesSequence ? "mt-1 space-y-1" : index === 0 ? "space-y-1" : "mt-5 space-y-1"}>
                   {startsNewDay ? (
                     <div className="flex items-center gap-3" aria-label={formatMessageDay(message.created_at)}>
                       <span aria-hidden="true" className="h-px flex-1 bg-border" />
