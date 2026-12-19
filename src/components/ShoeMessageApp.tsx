@@ -582,7 +582,7 @@ export function ShoeMessageApp() {
 
     void supabase
       .from("shoe_messages")
-      .select("id, content, shoe_id, sender_id, created_at, attachment_path")
+      .select("id, content, shoe_id, sender_id, created_at, attachment_path, conversation_id")
       .eq("conversation_id", activeConversationId)
       .order("created_at", { ascending: true })
       .then(({ data, error }) => {
@@ -627,7 +627,7 @@ export function ShoeMessageApp() {
       const { data, error } = await supabase
         .from("shoe_messages")
         .insert({ content, shoe_id: shoeId, sender_id: senderId, attachment_path: attachmentPath, conversation_id: activeConversationId })
-        .select("id, content, shoe_id, sender_id, created_at, attachment_path")
+        .select("id, content, shoe_id, sender_id, created_at, attachment_path, conversation_id")
         .single();
 
       if (error || !data) return false;
@@ -693,7 +693,7 @@ export function ShoeMessageApp() {
           attachment_path: null,
           conversation_id: activeConversationId,
         })
-        .select("id, content, shoe_id, sender_id, created_at, attachment_path")
+        .select("id, content, shoe_id, sender_id, created_at, attachment_path, conversation_id")
         .single();
 
       if (error || !data) {
