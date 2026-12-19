@@ -31,6 +31,7 @@ function getSenderId(accountId: string) {
       // were introduced. Normalize it so this account never sees its own messages
       // as incoming messages with a shoe avatar.
       if (accountId === SECOND_ACCESS_ID && !storedId.startsWith("222222:")) {
+        window.localStorage.setItem(`${storageKey}-legacy`, storedId);
         const normalizedId = `222222:${storedId}`;
         window.localStorage.setItem(storageKey, normalizedId);
         return normalizedId;
@@ -45,6 +46,15 @@ function getSenderId(accountId: string) {
   } catch {
     const newId = window.crypto.randomUUID();
     return accountId === SECOND_ACCESS_ID ? `222222:${newId}` : newId;
+  }
+}
+
+function getLegacySenderId(accountId: string) {
+  if (accountId !== SECOND_ACCESS_ID) return "";
+  try {
+    return window.localStorage.getItem(`${SENDER_STORAGE_KEY}-222222-legacy`) ?? "";
+  } catch {
+    return "";
   }
 }
 
@@ -408,6 +418,7 @@ export function ShoeMessageApp() {
   const [loginError, setLoginError] = useState("");
   const [loginStatus, setLoginStatus] = useState("");
   const [senderId, setSenderId] = useState("");
+  const [legacySenderId, setLegacySenderId] = useState("");
   const [activeAccount, setActiveAccount] = useState("");
   const [partnerStatus, setPartnerStatus] = useState("Checking...");
   const [partnerLastSeen, setPartnerLastSeen] = useState<string | null>(null);
@@ -840,6 +851,7 @@ export function ShoeMessageApp() {
     if (isAllowedUsername(content)) {
       setActiveAccount(content);
       setSenderId(getSenderId(content));
+      setLegacySenderId(getLegacySenderId(content));
       setLoginError("");
       setLoginStatus("");
       setCompletedIconClicks(0);
@@ -1357,7 +1369,7 @@ export function ShoeMessageApp() {
               const previousMessageAccountId = previousMessage
                 ? getMessageAccountId(previousMessage.sender_id)
                 : null;
-              const isOwnMessage = message.sender_id === senderId || messageAccountId === activeAccount;
+              const isOwnMessage = message.sender_id === senderId || message.sender_id === legacySenderId || messageAccountId === activeAccount;
               // Sender UUIDs are device-local. Group by account identity, never device UUID.
               const sameSenderAsPrevious = previousMessageAccountId === messageAccountId;
               const elapsedSincePrevious = previousMessage
