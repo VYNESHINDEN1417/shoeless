@@ -26,7 +26,17 @@ function getSenderId(accountId: string) {
   try {
     const storageKey = accountId === SECOND_ACCESS_ID ? `${SENDER_STORAGE_KEY}-222222` : SENDER_STORAGE_KEY;
     const storedId = window.localStorage.getItem(storageKey);
-    if (storedId) return storedId;
+    if (storedId) {
+      // Older 222222 sessions may have stored a bare UUID before account prefixes
+      // were introduced. Normalize it so this account never sees its own messages
+      // as incoming messages with a shoe avatar.
+      if (accountId === SECOND_ACCESS_ID && !storedId.startsWith("222222:")) {
+        const normalizedId = `222222:${storedId}`;
+        window.localStorage.setItem(storageKey, normalizedId);
+        return normalizedId;
+      }
+      return storedId;
+    }
 
     const newId = window.crypto.randomUUID();
     const accountSenderId = accountId === SECOND_ACCESS_ID ? `222222:${newId}` : newId;
