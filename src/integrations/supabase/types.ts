@@ -14,12 +14,6 @@ export type Database = {
   }
   public: {
     Tables: {
-      shoe_presence: {
-        Row: { account_id: string; last_seen: string }
-        Insert: { account_id: string; last_seen?: string }
-        Update: { account_id?: string; last_seen?: string }
-        Relationships: []
-      }
       shoe_messages: {
         Row: {
           attachment_path: string | null
@@ -53,14 +47,7 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
-      get_shoe_conversation_size: {
-        Args: Record<PropertyKey, never>
-        Returns: {
-          attachment_bytes: number
-          database_bytes: number
-          total_bytes: number
-        }[]
-      }
+      [_ in never]: never
     }
     Enums: {
       [_ in never]: never
