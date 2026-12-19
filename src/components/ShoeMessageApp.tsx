@@ -638,25 +638,23 @@ export function ShoeMessageApp() {
     }
   }
 
-  async function deleteImageMessage(message: ShoeMessageRow) {
-    if (!message.attachment_path) return;
+  async function deleteMessage(message: ShoeMessageRow) {
     setConversationError("");
 
-    // Remove the Storage object while its message row still exists, because the
-    // Storage DELETE policy verifies that the object is referenced by this table.
-    const { data: removedObjects, error: storageError } = await supabase.storage
-      .from("shoe-attachments")
-      .remove([message.attachment_path]);
-    if (storageError || !removedObjects?.some((object) => object.name === message.attachment_path)) {
-      const deletionError = storageError ?? new Error(
-        "Supabase did not confirm that the image file was removed. Check the Storage DELETE policy in the correct project."
-      );
-      setConversationError(`The image could not be deleted: ${deletionError.message}`);
-      throw deletionError;
+    // Remove an attached object first because the Storage DELETE policy checks
+    // that its referencing message row still exists.
+    if (message.attachment_path) {
+      const { data: removedObjects, error: storageError } = await supabase.storage
+        .from("shoe-attachments")
+        .remove([message.attachment_path]);
+      if (storageError || !removedObjects?.some((object) => object.name === message.attachment_path)) {
+        const deletionError = storageError ?? new Error("Supabase did not confirm that the image file was removed.");
+        setConversationError(`The message could not be deleted: ${deletionError.message}`);
+        throw deletionError;
+      }
     }
 
-    // PostgREST can return no error when RLS filters every row from a DELETE.
-    // Request the deleted row back so a zero-row delete cannot look successful.
+    // Select the deleted row so an RLS-filtered zero-row delete is never reported as success.
     const { data: deletedMessage, error: messageError } = await supabase
       .from("shoe_messages")
       .delete()
@@ -665,10 +663,8 @@ export function ShoeMessageApp() {
       .maybeSingle();
 
     if (messageError || !deletedMessage) {
-      const deletionError = messageError ?? new Error(
-        "The image file was removed, but the message row was not deleted. The permanent-deletion database migration may not be applied to the correct Supabase project."
-      );
-      setConversationError(`The image file was removed, but its message could not be deleted: ${deletionError.message}`);
+      const deletionError = messageError ?? new Error("Supabase did not confirm that the message row was deleted.");
+      setConversationError(`The message could not be deleted: ${deletionError.message}`);
       throw deletionError;
     }
 
@@ -1250,7 +1246,7 @@ export function ShoeMessageApp() {
                       onClick={() => handleMessageTap(message.id)}
                     >
                       {message.attachment_path ? (
-                        <MessageAttachmentImage path={message.attachment_path} canDelete={true} onDelete={() => deleteImageMessage(message)} onDoubleTap={() => void toggleHeartReaction(message.id)} />
+                        <MessageAttachmentImage path={message.attachment_path} canDelete={true} onDelete={() => deleteMessage(message)} onDoubleTap={() => void toggleHeartReaction(message.id)} />
                       ) : null}
                       {!isImageOnlyMessage ? (
                         <p className="whitespace-pre-wrap break-words text-sm">{displayedText}</p>
@@ -1261,6 +1257,18 @@ export function ShoeMessageApp() {
                       >
                         {formatTime(message.created_at)}
                       </time>
+                      <button
+                        type="button"
+                        aria-label="Delete this message"
+                        title="Delete message"
+                        onClick={() => {
+                          if (window.confirm("Permanently delete this message?")) void deleteMessage(message);
+                        }}
+                        className={`mt-2 inline-flex items-center gap-1 rounded-sm px-2 py-1 text-[10px] ${isOwnMessage ? "text-primary-foreground/75 hover:bg-primary-foreground/10" : "text-muted-foreground hover:bg-background/60"}`}
+                      >
+                        <Trash2 aria-hidden="true" className="size-3" />
+                        Delete
+                      </button>
                     </div>
 {messageReactions.length > 0 ? (
                       <button
