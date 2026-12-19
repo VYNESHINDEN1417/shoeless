@@ -8,18 +8,18 @@ import {
 } from "@/lib/image-attachments";
 
 describe("image attachment selection", () => {
-  it("accepts JPEG, PNG, and WebP files up to the 50 MB bucket limit", () => {
+  it("accepts JPEG, PNG, and WebP files up to the 200 MB source limit", () => {
     expect(validateImageFile({ type: "image/jpeg", size: MAX_IMAGE_BYTES })).toBeNull();
     expect(validateImageFile({ type: "image/png", size: 1 })).toBeNull();
     expect(validateImageFile({ type: "image/webp", size: 1 })).toBeNull();
   });
 
-  it("rejects unsupported formats and files larger than 50 MB", () => {
+  it("rejects unsupported formats and files larger than 200 MB", () => {
     expect(validateImageFile({ type: "image/gif", size: 1 })).toBe(
       "Choose a JPEG, PNG, or WebP image.",
     );
     expect(validateImageFile({ type: "image/jpeg", size: MAX_IMAGE_BYTES + 1 })).toBe(
-      "Images must be 50 MB or smaller.",
+      "Images must be 200 MB or smaller.",
     );
   });
 });
