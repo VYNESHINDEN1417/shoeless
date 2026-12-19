@@ -1384,7 +1384,9 @@ export function ShoeMessageApp() {
                         <MessageDeletePanel onDelete={() => deleteMessage(message)} onClose={() => setOpenDeletePanelMessageId(null)} />
                       ) : null}
                       {message.attachment_path ? (
-                        {/\.(jpe?g|png|webp)$/i.test(message.attachment_path) ? <MessageAttachmentImage path={message.attachment_path} canDelete={true} onDelete={() => deleteMessage(message)} onDoubleTap={() => void toggleHeartReaction(message.id)} /> : <MessageAttachmentFile path={message.attachment_path} /> }
+                        /\.(jpe?g|png|webp)$/i.test(message.attachment_path)
+                          ? <MessageAttachmentImage path={message.attachment_path} canDelete={true} onDelete={() => deleteMessage(message)} onDoubleTap={() => void toggleHeartReaction(message.id)} />
+                          : <MessageAttachmentFile path={message.attachment_path} />
                       ) : null}
                       {!isImageOnlyMessage ? (
                         <p className="whitespace-pre-wrap break-words text-sm">{displayedText}</p>
