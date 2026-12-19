@@ -39,6 +39,7 @@ export type Database = {
       shoe_messages: {
         Row: {
           attachment_path: string | null
+          attachment_expires_at: string | null
           content: string
           conversation_id: string
           created_at: string
@@ -49,6 +50,7 @@ export type Database = {
         ComputedFields: never
         Insert: {
           attachment_path?: string | null
+          attachment_expires_at?: string | null
           content: string
           conversation_id?: string
           created_at?: string
@@ -58,6 +60,7 @@ export type Database = {
         }
         Update: {
           attachment_path?: string | null
+          attachment_expires_at?: string | null
           content?: string
           conversation_id?: string
           created_at?: string
