@@ -16,7 +16,8 @@ import { advanceRevealClick, isAllowedUsername, SECOND_ACCESS_ID, SHOE_MESSAGES 
 
 const SHOE_IMAGE = "https://shoeless.vercel.app/20261208_105117.png?v=2";
 type ShoeMessageRow = Tables<"shoe_messages">;
-type Screen = "login" | "catalogue" | "conversation";
+type ShoeConversationRow = Tables<"shoe_conversations">;
+type Screen = "login" | "catalogue" | "conversations" | "conversation";
 
 const SENDER_STORAGE_KEY = "shoeshoe-sender-id";
 
@@ -356,6 +357,10 @@ export function ShoeMessageApp() {
   const [conversationSizeLoading, setConversationSizeLoading] = useState(false);
   const [completedIconClicks, setCompletedIconClicks] = useState(0);
   const [messages, setMessages] = useState<ShoeMessageRow[]>([]);
+  const [conversations, setConversations] = useState<ShoeConversationRow[]>([]);
+  const [activeConversationId, setActiveConversationId] = useState("00000000-0000-4000-8000-000000000001");
+  const [activeConversationTitle, setActiveConversationTitle] = useState("General");
+  const [newConversationTitle, setNewConversationTitle] = useState("");
   const messageTapRef = useRef<{ messageId: string; time: number } | null>(null);
   const reactionLocksRef = useRef<Set<string>>(new Set());
   const [reply, setReply] = useState("");
@@ -508,6 +513,25 @@ export function ShoeMessageApp() {
   }, [selectedImage]);
 
   useEffect(() => {
+    if (screen !== "conversations" || !activeAccount) return;
+    let active = true;
+    void supabase
+      .from("shoe_conversations")
+      .select("id, title, created_at, created_by")
+      .order("created_at", { ascending: false })
+      .then(({ data, error }) => {
+        if (!active) return;
+        if (error) {
+          setCatalogueError("Conversations could not be loaded. Please try again.");
+        } else {
+          setConversations(data ?? []);
+          setCatalogueError("");
+        }
+      });
+    return () => { active = false; };
+  }, [screen, activeAccount]);
+
+  useEffect(() => {
     if (screen !== "conversation" || senderId.length === 0) return;
 
     let active = true;
@@ -536,7 +560,7 @@ export function ShoeMessageApp() {
       .channel(`shoe-message-feed-${Date.now()}-${Math.random().toString(36).slice(2)}`)
       .on(
         "postgres_changes",
-        { event: "*", schema: "public", table: "shoe_messages" },
+        { event: "*", schema: "public", table: "shoe_messages", filter: `conversation_id=eq.${activeConversationId}` },
         (payload) => {
           if (!active) return;
           if (payload.eventType === "DELETE") {
@@ -559,6 +583,7 @@ export function ShoeMessageApp() {
     void supabase
       .from("shoe_messages")
       .select("id, content, shoe_id, sender_id, created_at, attachment_path")
+      .eq("conversation_id", activeConversationId)
       .order("created_at", { ascending: true })
       .then(({ data, error }) => {
         if (!active) return;
@@ -575,7 +600,7 @@ export function ShoeMessageApp() {
       window.clearInterval(sizeRefreshInterval);
       void supabase.removeChannel(channel);
     };
-  }, [screen, senderId, reloadAttempt]);
+  }, [screen, senderId, reloadAttempt, activeConversationId]);
 
   const lastVisibleMessageIdRef = useRef<string | null>(null);
   const previousScreenRef = useRef<Screen | null>(null);
@@ -601,7 +626,7 @@ export function ShoeMessageApp() {
     try {
       const { data, error } = await supabase
         .from("shoe_messages")
-        .insert({ content, shoe_id: shoeId, sender_id: senderId, attachment_path: attachmentPath })
+        .insert({ content, shoe_id: shoeId, sender_id: senderId, attachment_path: attachmentPath, conversation_id: activeConversationId })
         .select("id, content, shoe_id, sender_id, created_at, attachment_path")
         .single();
 
@@ -666,6 +691,7 @@ export function ShoeMessageApp() {
           shoe_id: null,
           sender_id: senderId,
           attachment_path: null,
+          conversation_id: activeConversationId,
         })
         .select("id, content, shoe_id, sender_id, created_at, attachment_path")
         .single();
@@ -747,13 +773,33 @@ export function ShoeMessageApp() {
   function handleShoeIconClick() {
     const next = advanceRevealClick(completedIconClicks);
     setCompletedIconClicks(next.completedClicks);
-    if (next.reveal) setScreen("conversation");
+    if (next.reveal) setScreen("conversations");
   }
 
-  function returnToCatalogue() {
-    setCompletedIconClicks(0);
+  function openConversation(conversation: ShoeConversationRow) {
+    setActiveConversationId(conversation.id);
+    setActiveConversationTitle(conversation.title);
+    setMessages([]);
     setConversationError("");
-    setScreen("catalogue");
+    setScreen("conversation");
+  }
+
+  async function createConversation(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const title = newConversationTitle.trim();
+    if (!title || !activeAccount) return;
+    const { data, error } = await supabase
+      .from("shoe_conversations")
+      .insert({ title, created_by: activeAccount })
+      .select("id, title, created_at, created_by")
+      .single();
+    if (error || !data) {
+      setCatalogueError("A new conversation could not be created. Please try again.");
+      return;
+    }
+    setNewConversationTitle("");
+    setConversations((current) => [data, ...current]);
+    openConversation(data);
   }
 
   function chooseImage(file: File | null) {
@@ -1057,6 +1103,63 @@ export function ShoeMessageApp() {
     );
   }
 
+  if (screen === "conversations") {
+    return (
+      <div className="min-h-screen bg-background text-foreground">
+        <div className="mx-auto max-w-3xl px-4 sm:px-7">
+          <header className="flex h-12 items-center justify-between border-b border-border">
+            <Button type="button" variant="ghost" size="sm" className="-ml-2 gap-2 px-2 text-muted-foreground" onClick={() => setScreen("catalogue")}>
+              <ArrowLeft aria-hidden="true" className="size-4" />
+              Catalogue
+            </Button>
+            <span className="text-sm font-semibold">Conversations</span>
+            <span className="w-16" />
+          </header>
+          <main className="space-y-6 pb-12 pt-8">
+            <div>
+              <p className="text-[11px] font-medium uppercase tracking-[0.16em] text-muted-foreground">Shoeshoe / messages</p>
+              <h1 className="mt-2 text-2xl font-medium sm:text-3xl">Choose a conversation</h1>
+              <p className="mt-2 text-sm text-muted-foreground">Open an existing thread or start a fresh one.</p>
+            </div>
+            <form onSubmit={(event) => void createConversation(event)} className="flex gap-2">
+              <Input
+                value={newConversationTitle}
+                onChange={(event) => setNewConversationTitle(event.target.value)}
+                placeholder="Name your new conversation"
+                maxLength={80}
+                aria-label="New conversation name"
+                className="h-11 bg-card"
+              />
+              <Button type="submit" className="h-11 shrink-0" disabled={!newConversationTitle.trim()}>
+                New conversation
+              </Button>
+            </form>
+            {catalogueError ? <p role="alert" className="text-sm text-destructive">{catalogueError}</p> : null}
+            <div className="space-y-2">
+              {conversations.map((conversation) => (
+                <button
+                  key={conversation.id}
+                  type="button"
+                  onClick={() => openConversation(conversation)}
+                  className="flex w-full items-center justify-between gap-4 rounded-sm border border-border bg-card px-4 py-4 text-left transition-colors hover:bg-accent"
+                >
+                  <span className="min-w-0">
+                    <span className="block truncate text-sm font-medium">{conversation.title}</span>
+                    <span className="mt-1 block text-xs text-muted-foreground">{new Intl.DateTimeFormat(undefined, { month: "short", day: "numeric", year: "numeric" }).format(new Date(conversation.created_at))}</span>
+                  </span>
+                  <span aria-hidden="true" className="text-muted-foreground">›</span>
+                </button>
+              ))}
+              {conversations.length === 0 && !catalogueError ? (
+                <p className="rounded-sm border border-dashed border-border px-4 py-8 text-center text-sm text-muted-foreground">No conversations yet. Create the first one above.</p>
+              ) : null}
+            </div>
+          </main>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div
       className="relative flex h-dvh flex-col overflow-hidden bg-cover bg-center bg-no-repeat text-foreground"
@@ -1070,12 +1173,12 @@ export function ShoeMessageApp() {
             variant="ghost"
             size="sm"
             className="-ml-2 gap-2 px-2 text-muted-foreground"
-            onClick={returnToCatalogue}
+            onClick={() => setScreen("conversations")}
           >
             <ArrowLeft aria-hidden="true" className="size-4" />
-            Catalogue
+            Conversations
           </Button>
-          <span className="pointer-events-none absolute left-1/2 -translate-x-1/2 text-center text-sm font-semibold">{conversationPartnerName}</span>
+          <span className="pointer-events-none absolute left-1/2 -translate-x-1/2 text-center text-sm font-semibold">{activeConversationTitle || conversationPartnerName}</span>
           <Button
             type="button"
             variant="ghost"
