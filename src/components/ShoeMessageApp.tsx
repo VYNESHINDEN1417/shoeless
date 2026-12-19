@@ -258,7 +258,7 @@ function MessageAttachmentImage({ path, onDoubleTap, canDelete, onDelete }: { pa
     <div className="relative my-2 w-fit max-w-full">
       <button
         type="button"
-        aria-label="Open image full screen or double-tap to heart; long-press to delete your image"
+        aria-label="Open image full screen or double-tap to heart; long-press to delete this image"
         onPointerDown={startLongPress}
         onPointerUp={endLongPress}
         onPointerLeave={endLongPress}
@@ -614,11 +614,7 @@ export function ShoeMessageApp() {
   }
 
   async function deleteImageMessage(message: ShoeMessageRow) {
-    if (!message.attachment_path || !senderId || !activeAccount) return;
-    const messageAccount = message.sender_id.startsWith("222222:") ? "222222" : "042521";
-    if (messageAccount !== activeAccount) {
-      throw new Error("You can only delete images you sent.");
-    }
+    if (!message.attachment_path) return;
     setConversationError("");
 
     // Remove the Storage object while its message row still exists, because the
@@ -1151,7 +1147,7 @@ export function ShoeMessageApp() {
                       onClick={() => handleMessageTap(message.id)}
                     >
                       {message.attachment_path ? (
-                        <MessageAttachmentImage path={message.attachment_path} canDelete={isOwnMessage} onDelete={() => deleteImageMessage(message)} onDoubleTap={() => void toggleHeartReaction(message.id)} />
+                        <MessageAttachmentImage path={message.attachment_path} canDelete={true} onDelete={() => deleteImageMessage(message)} onDoubleTap={() => void toggleHeartReaction(message.id)} />
                       ) : null}
                       {!isImageOnlyMessage ? (
                         <p className="whitespace-pre-wrap break-words text-sm">{displayedText}</p>
