@@ -1336,7 +1336,8 @@ export function ShoeMessageApp() {
               const previousMessage = index > 0 ? visibleMessages[index - 1] : null;
               const previousDay = previousMessage ? getMessageDayKey(previousMessage.created_at) : null;
               const startsNewDay = messageDay !== previousDay;
-              const isOwnMessage = (message.sender_id.startsWith("222222:") ? "222222" : "042521") === activeAccount;
+              const messageAccountId = message.sender_id.startsWith("222222:") ? "222222" : "042521";
+              const isOwnMessage = message.sender_id === senderId || messageAccountId === activeAccount;
               const sameSenderAsPrevious = previousMessage?.sender_id === message.sender_id;
               const withinSequenceWindow = previousMessage !== null &&
                 new Date(message.created_at).getTime() - new Date(previousMessage.created_at).getTime() <= 30_000;
@@ -1352,7 +1353,7 @@ export function ShoeMessageApp() {
               );
               const ownHeart = messageReactions.some((reaction) => reaction.sender_id === senderId);
               return (
-                <div key={message.id} className={continuesSequence ? "space-y-1" : "space-y-5"}>
+                <div key={message.id} className={continuesSequence ? "-mt-4 space-y-1" : "space-y-5"}>
                   {startsNewDay ? (
                     <div className="flex items-center gap-3" aria-label={formatMessageDay(message.created_at)}>
                       <span aria-hidden="true" className="h-px flex-1 bg-border" />
