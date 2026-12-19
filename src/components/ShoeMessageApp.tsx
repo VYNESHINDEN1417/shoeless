@@ -614,7 +614,11 @@ export function ShoeMessageApp() {
   }
 
   async function deleteImageMessage(message: ShoeMessageRow) {
-    if (!message.attachment_path || !senderId) return;
+    if (!message.attachment_path || !senderId || !activeAccount) return;
+    const messageAccount = message.sender_id.startsWith("222222:") ? "222222" : "042521";
+    if (messageAccount !== activeAccount) {
+      throw new Error("You can only delete images you sent.");
+    }
     setConversationError("");
 
     // Remove the Storage object while its message row still exists, because the
@@ -1147,7 +1151,7 @@ export function ShoeMessageApp() {
                       onClick={() => handleMessageTap(message.id)}
                     >
                       {message.attachment_path ? (
-                        <MessageAttachmentImage path={message.attachment_path} canDelete={true} onDelete={() => deleteImageMessage(message)} onDoubleTap={() => void toggleHeartReaction(message.id)} />
+                        <MessageAttachmentImage path={message.attachment_path} canDelete={isOwnMessage} onDelete={() => deleteImageMessage(message)} onDoubleTap={() => void toggleHeartReaction(message.id)} />
                       ) : null}
                       {!isImageOnlyMessage ? (
                         <p className="whitespace-pre-wrap break-words text-sm">{displayedText}</p>
