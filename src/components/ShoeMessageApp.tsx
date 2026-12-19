@@ -1388,7 +1388,7 @@ export function ShoeMessageApp() {
                           {/\.(jpe?g|png|webp)$/i.test(message.attachment_path)
                             ? <MessageAttachmentImage path={message.attachment_path} canDelete={true} onDelete={() => deleteMessage(message)} onDoubleTap={() => void toggleHeartReaction(message.id)} />
                             : <MessageAttachmentFile path={message.attachment_path} />}
-                          {message.attachment_expires_at ? <p className="mt-1 text-[10px] opacity-75">File expires at {new Date(message.attachment_expires_at).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })} (2-hour limit)</p> : null}
+                          {message.attachment_expires_at && !/\.(jpe?g|png|webp)$/i.test(message.attachment_path) ? <p className="mt-1 text-[10px] opacity-75">File expires at {new Date(message.attachment_expires_at).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })} (2-hour limit)</p> : null}
                         </>
                       ) : message.attachment_expires_at ? (
                         <p className="my-1 text-[10px] italic text-muted-foreground">Attachment expired and was automatically deleted after 2 hours.</p>
