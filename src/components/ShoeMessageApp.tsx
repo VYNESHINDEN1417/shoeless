@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ClipboardEvent, type DragEvent, type FormEvent } from "react";
-import { ArrowLeft, Check, Footprints, Heart, Settings as Gear, LoaderCircle, Paperclip, Send, Trash2, X } from "lucide-react";
+import { ArrowLeft, Check, Footprints, Heart, Settings as Gear, LoaderCircle, Paperclip, Send, Trash2, X, Plus, Camera, Image as ImageIcon, Mic, Smile, ThumbsUp, Square } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
@@ -10,6 +10,7 @@ import {
   downloadImageAttachment,
   isTemporaryImageExpired,
   uploadImageAttachment,
+  uploadConversationAttachment,
   validateImageFile,
 } from "@/lib/image-attachments";
 import { advanceRevealClick, isAllowedUsername, SECOND_ACCESS_ID, SHOE_MESSAGES } from "@/lib/shoeshoe";
@@ -340,6 +341,28 @@ function MessageAttachmentImage({ path, onDoubleTap, canDelete, onDelete }: { pa
 }
 
 
+
+function MessageAttachmentFile({ path }: { path: string }) {
+  const [url, setUrl] = useState<string | null>(null);
+  const [failed, setFailed] = useState(false);
+  const fileName = path.split("/").pop()?.replace(/^[0-9a-f-]{36}-/i, "") || "Attachment";
+  const isAudio = /\.(mp3|m4a|wav|ogg|webm)$/i.test(fileName);
+  useEffect(() => {
+    let active = true;
+    let objectUrl: string | null = null;
+    void supabase.storage.from("shoe-attachments").download(path).then(({ data, error }) => {
+      if (!active) return;
+      if (error || !data) { setFailed(true); return; }
+      objectUrl = URL.createObjectURL(data);
+      setUrl(objectUrl);
+    });
+    return () => { active = false; if (objectUrl) URL.revokeObjectURL(objectUrl); };
+  }, [path]);
+  if (failed) return <p className="my-2 text-xs text-muted-foreground">Attachment unavailable.</p>;
+  if (isAudio) return url ? <audio className="my-2 max-w-full" controls preload="metadata" src={url}>Audio playback is not supported.</audio> : <p className="my-2 text-xs text-muted-foreground">Loading audio…</p>;
+  return <div className="my-2 flex items-center gap-2 rounded-md border border-current/20 bg-background/10 p-2 text-left"><Paperclip className="size-4 shrink-0" /><span className="max-w-48 truncate text-xs">{fileName}</span>{url ? <a href={url} download={fileName} className="ml-auto text-xs font-semibold underline">Download</a> : <span className="ml-auto text-xs">Loading…</span>}</div>;
+}
+
 function MessageDeletePanel({ onDelete, onClose }: { onDelete: () => Promise<void>; onClose: () => void }) {
   const [deleting, setDeleting] = useState(false);
   const [deleteError, setDeleteError] = useState("");
@@ -391,6 +414,11 @@ export function ShoeMessageApp() {
   const reactionLocksRef = useRef<Set<string>>(new Set());
   const [reply, setReply] = useState("");
   const [selectedImage, setSelectedImage] = useState<File | null>(null);
+  const [emojiPickerOpen, setEmojiPickerOpen] = useState(false);
+  const [isRecording, setIsRecording] = useState(false);
+  const [recordingError, setRecordingError] = useState("");
+  const mediaRecorderRef = useRef<MediaRecorder | null>(null);
+  const audioChunksRef = useRef<Blob[]>([]);
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
   const [uploadedImagePath, setUploadedImagePath] = useState<string | null>(null);
 
@@ -419,6 +447,8 @@ export function ShoeMessageApp() {
   const [reloadAttempt, setReloadAttempt] = useState(0);
   const messagesRef = useRef<HTMLDivElement>(null);
   const imageInputRef = useRef<HTMLInputElement>(null);
+  const cameraInputRef = useRef<HTMLInputElement>(null);
+  const fileInputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     setSenderId(getSenderId("042521"));
@@ -848,12 +878,17 @@ export function ShoeMessageApp() {
 
   function chooseImage(file: File | null) {
     if (!file) return;
-    const validationError = validateImageFile(file);
-    if (validationError) {
-      setAttachmentError(validationError);
+    if (file.size > 50 * 1024 * 1024) {
+      setAttachmentError("Files must be 50 MB or smaller.");
       return;
     }
-
+    if (file.type.startsWith("image/")) {
+      const validationError = validateImageFile(file);
+      if (validationError) { setAttachmentError(validationError); return; }
+    } else if (!file.type && !/\.(pdf|zip|docx?|xlsx?|pptx?|txt|csv|mp3|m4a|wav|ogg|webm)$/i.test(file.name)) {
+      setAttachmentError("This file type is not supported.");
+      return;
+    }
     setSelectedImage(file);
     setUploadedImagePath(null);
     setAttachmentError("");
@@ -881,6 +916,50 @@ export function ShoeMessageApp() {
     chooseImage(event.dataTransfer.files.item(0));
   }
 
+  async function startAudioRecording() {
+    setRecordingError("");
+    if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === "undefined") {
+      setRecordingError("Audio recording is not supported by this browser.");
+      return;
+    }
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      const recorder = new MediaRecorder(stream);
+      audioChunksRef.current = [];
+      recorder.ondataavailable = (event) => { if (event.data.size) audioChunksRef.current.push(event.data); };
+      recorder.onstop = () => {
+        const type = recorder.mimeType || "audio/webm";
+        const extension = type.includes("mp4") ? "m4a" : "webm";
+        const audioFile = new File(audioChunksRef.current, `voice-message-${Date.now()}.${extension}`, { type });
+        stream.getTracks().forEach((track) => track.stop());
+        chooseImage(audioFile);
+        setIsRecording(false);
+      };
+      mediaRecorderRef.current = recorder;
+      recorder.start();
+      setIsRecording(true);
+    } catch {
+      setRecordingError("Microphone access was denied or unavailable.");
+    }
+  }
+
+  function stopAudioRecording() {
+    if (mediaRecorderRef.current?.state === "recording") mediaRecorderRef.current.stop();
+  }
+
+  function insertEmoji(emoji: string) {
+    setReply((current) => current + emoji);
+    setEmojiPickerOpen(false);
+  }
+
+  async function sendThumbsUp() {
+    if (!senderId || isSending) return;
+    setIsSending(true);
+    const sent = await insertMessage("👍", null, null);
+    setIsSending(false);
+    if (!sent) setConversationError("Your message could not be sent. Please try again.");
+  }
+
   async function handleReplySubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const content = reply.trim();
@@ -893,7 +972,9 @@ export function ShoeMessageApp() {
     let attachmentPath = uploadedImagePath;
     if (selectedImage && !attachmentPath) {
       try {
-        attachmentPath = await uploadImageAttachment(selectedImage);
+        attachmentPath = selectedImage.type.startsWith("image/")
+          ? await uploadImageAttachment(selectedImage)
+          : await uploadConversationAttachment(selectedImage);
         setUploadedImagePath(attachmentPath);
       } catch (error) {
         const detail = error instanceof Error ? error.message : "Unknown upload error.";
@@ -903,7 +984,8 @@ export function ShoeMessageApp() {
       }
     }
 
-    const sent = await insertMessage(content || "Image attachment", null, attachmentPath);
+    const fallbackContent = selectedImage?.type.startsWith("audio/") ? "Audio message" : selectedImage?.type.startsWith("image/") ? "Image attachment" : "File attachment";
+    const sent = await insertMessage(content || fallbackContent, null, attachmentPath);
     setIsSending(false);
 
     if (sent) {
@@ -1302,7 +1384,7 @@ export function ShoeMessageApp() {
                         <MessageDeletePanel onDelete={() => deleteMessage(message)} onClose={() => setOpenDeletePanelMessageId(null)} />
                       ) : null}
                       {message.attachment_path ? (
-                        <MessageAttachmentImage path={message.attachment_path} canDelete={true} onDelete={() => deleteMessage(message)} onDoubleTap={() => void toggleHeartReaction(message.id)} />
+                        {/\.(jpe?g|png|webp)$/i.test(message.attachment_path) ? <MessageAttachmentImage path={message.attachment_path} canDelete={true} onDelete={() => deleteMessage(message)} onDoubleTap={() => void toggleHeartReaction(message.id)} /> : <MessageAttachmentFile path={message.attachment_path} /> }
                       ) : null}
                       {!isImageOnlyMessage ? (
                         <p className="whitespace-pre-wrap break-words text-sm">{displayedText}</p>
@@ -1362,17 +1444,12 @@ export function ShoeMessageApp() {
             onDragOver={(event) => event.preventDefault()}
             onDrop={handleComposerDrop}
           >
-            <input
-              ref={imageInputRef}
-              type="file"
-              accept="image/jpeg,image/png,image/webp"
-              aria-label="Select an image"
-              className="sr-only"
-              onChange={handleImageSelection}
-            />
+            <input ref={imageInputRef} type="file" accept="image/jpeg,image/png,image/webp" aria-label="Choose from gallery" className="sr-only" onChange={handleImageSelection} />
+            <input ref={cameraInputRef} type="file" accept="image/*" capture="environment" aria-label="Take a photo" className="sr-only" onChange={handleImageSelection} />
+            <input ref={fileInputRef} type="file" aria-label="Attach a file" className="sr-only" onChange={handleImageSelection} />
             {selectedImage ? (
               <div className="grid grid-cols-[auto_minmax(0,1fr)_auto_auto] items-center gap-2 rounded-sm border border-border bg-card p-2">
-                {previewUrl ? (
+                {previewUrl && selectedImage.type.startsWith("image/") ? (
                   <img
                     src={previewUrl}
                     alt="Selected image preview"
@@ -1382,7 +1459,7 @@ export function ShoeMessageApp() {
                   />
                 ) : null}
                 <div className="min-w-0">
-                  <p className="text-xs font-medium">Image ready to send</p>
+                  <p className="text-xs font-medium">{selectedImage.type.startsWith("audio/") ? "Audio ready to send" : selectedImage.type.startsWith("image/") ? "Image ready to send" : "File ready to send"}</p>
                   <p className="truncate text-xs text-muted-foreground">{selectedImage.name}</p>
                 </div>
                 <Button
@@ -1428,46 +1505,19 @@ export function ShoeMessageApp() {
                 ) : null}
               </div>
             ) : null}
-            {isSending && selectedImage ? (
-              <p role="status" className="flex items-center gap-2 text-xs text-muted-foreground">
-                <LoaderCircle aria-hidden="true" className="size-3 animate-spin" /> Uploading image…
-              </p>
-            ) : null}
-            <div className="flex gap-2">
-              <Button
-                type="button"
-                variant="outline"
-                size="icon"
-                className="h-11 w-11 shrink-0"
-                aria-label="Add image attachment"
-                disabled={isSending || !senderId}
-                onClick={() => imageInputRef.current?.click()}
-              >
-                <Paperclip aria-hidden="true" className="size-4" />
-              </Button>
-              <Input
-                aria-label="Write a message"
-                name="message"
-                value={reply}
-                onChange={(event) => setReply(event.target.value)}
-                placeholder="Write a message…"
-                autoComplete="off"
-                maxLength={2000}
-                className="h-11 bg-card"
-              />
-              <Button
-                type="submit"
-                size="icon"
-                className="h-11 w-11 shrink-0"
-                aria-label="Send message"
-                disabled={(!reply.trim() && !selectedImage) || isSending || !senderId}
-              >
-                {isSending && selectedImage ? (
-                  <LoaderCircle aria-hidden="true" className="size-4 animate-spin" />
-                ) : (
-                  <Send aria-hidden="true" className="size-4" />
-                )}
-              </Button>
+            {isSending && selectedImage ? <p role="status" className="flex items-center gap-2 text-xs text-muted-foreground"><LoaderCircle aria-hidden="true" className="size-3 animate-spin" /> Uploading attachment…</p> : null}
+            {recordingError ? <p role="alert" className="text-xs text-destructive">{recordingError}</p> : null}
+            <div className="flex items-center gap-2 rounded-t-xl bg-[#68618d] px-3 py-3">
+              <button type="button" aria-label="Attach a file" disabled={isSending || !senderId} onClick={() => fileInputRef.current?.click()} className="grid size-10 shrink-0 place-items-center text-[#83a0ff]"><Plus className="size-8" /></button>
+              <button type="button" aria-label="Open camera" disabled={isSending || !senderId} onClick={() => cameraInputRef.current?.click()} className="grid size-10 shrink-0 place-items-center text-[#83a0ff]"><Camera className="size-8" /></button>
+              <button type="button" aria-label="Open gallery" disabled={isSending || !senderId} onClick={() => imageInputRef.current?.click()} className="grid size-10 shrink-0 place-items-center text-[#83a0ff]"><ImageIcon className="size-8" /></button>
+              <button type="button" aria-label={isRecording ? "Stop recording" : "Record audio"} disabled={isSending || !senderId} onClick={() => isRecording ? stopAudioRecording() : void startAudioRecording()} className="grid size-10 shrink-0 place-items-center text-[#83a0ff]">{isRecording ? <Square className="size-7 fill-current" /> : <Mic className="size-8" />}</button>
+              <div className="relative flex min-w-0 flex-1 items-center rounded-[28px] bg-black px-4 py-2.5">
+                <Input aria-label="Write a message" name="message" value={reply} onChange={(event) => setReply(event.target.value)} placeholder={isRecording ? "Recording audio…" : "Message"} autoComplete="off" maxLength={2000} className="h-12 min-w-0 border-0 bg-transparent px-0 text-base text-white shadow-none placeholder:text-white/65 focus-visible:ring-0" />
+                <button type="button" aria-label="Open emoji list" onClick={() => setEmojiPickerOpen((open) => !open)} className="ml-2 grid size-9 shrink-0 place-items-center text-[#83a0ff]"><Smile className="size-8" /></button>
+                {emojiPickerOpen ? <div role="dialog" aria-label="Emoji picker" className="absolute bottom-full right-0 z-50 mb-3 grid w-64 grid-cols-8 gap-1 rounded-xl border border-border bg-background p-2 shadow-xl">{["😀","😂","🥹","😍","😘","😊","😭","😎","🤔","🙄","❤️","💕","🔥","👍","🙏","🎉","👏","🥰","😅","💀","✨","💙","🤍","🤣","😴","🤝","🥳","😢","😡","💯","🫶","👀"].map((emoji) => <button key={emoji} type="button" onClick={() => insertEmoji(emoji)} className="grid size-7 place-items-center rounded hover:bg-accent">{emoji}</button>)}</div> : null}
+              </div>
+              {reply.trim() || selectedImage ? <button type="submit" aria-label="Send message" disabled={isSending || !senderId} className="grid size-10 shrink-0 place-items-center text-[#83a0ff]">{isSending ? <LoaderCircle className="size-7 animate-spin" /> : <Send className="size-7" />}</button> : <button type="button" aria-label="Send thumbs up" disabled={isSending || !senderId} onClick={() => void sendThumbsUp()} className="grid size-10 shrink-0 place-items-center text-[#83a0ff]"><ThumbsUp className="size-8 fill-current" /></button>}
             </div>
           </form>
         </main>
