@@ -137,3 +137,15 @@ export async function downloadImageAttachment(path: string) {
   if (error || !data) throw new Error("The image is unavailable.");
   return activeProcessor.processDownload(data);
 }
+
+/** Uploads non-image conversation attachments to the same private bucket. */
+export async function uploadConversationAttachment(file: File) {
+  if (file.size > 50 * 1024 * 1024) throw new Error("Files must be 50 MB or smaller.");
+  const safeName = file.name.replace(/[^a-zA-Z0-9._-]+/g, "_").slice(-100) || "attachment";
+  const path = `files/${crypto.randomUUID()}-${safeName}`;
+  const { data, error } = await supabase.storage
+    .from(IMAGE_ATTACHMENT_BUCKET)
+    .upload(path, file, { contentType: file.type || "application/octet-stream", upsert: false });
+  if (error || !data) throw new Error(error?.message ?? "The attachment could not be uploaded.");
+  return data.path;
+}
