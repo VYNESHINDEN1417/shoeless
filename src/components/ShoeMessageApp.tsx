@@ -638,7 +638,7 @@ export function ShoeMessageApp() {
 
     void supabase
       .from("shoe_messages")
-      .select("id, content, shoe_id, sender_id, created_at, attachment_path, conversation_id")
+      .select("id, content, shoe_id, sender_id, created_at, attachment_path, attachment_expires_at, conversation_id")
       .eq("conversation_id", activeConversationId)
       .order("created_at", { ascending: true })
       .then(({ data, error }) => {
@@ -683,7 +683,7 @@ export function ShoeMessageApp() {
       const { data, error } = await supabase
         .from("shoe_messages")
         .insert({ content, shoe_id: shoeId, sender_id: senderId, attachment_path: attachmentPath, conversation_id: activeConversationId })
-        .select("id, content, shoe_id, sender_id, created_at, attachment_path, conversation_id")
+        .select("id, content, shoe_id, sender_id, created_at, attachment_path, attachment_expires_at, conversation_id")
         .single();
 
       if (error || !data) return false;
@@ -745,7 +745,7 @@ export function ShoeMessageApp() {
           attachment_path: null,
           conversation_id: activeConversationId,
         })
-        .select("id, content, shoe_id, sender_id, created_at, attachment_path, conversation_id")
+        .select("id, content, shoe_id, sender_id, created_at, attachment_path, attachment_expires_at, conversation_id")
         .single();
 
       if (error || !data) {
@@ -1384,9 +1384,14 @@ export function ShoeMessageApp() {
                         <MessageDeletePanel onDelete={() => deleteMessage(message)} onClose={() => setOpenDeletePanelMessageId(null)} />
                       ) : null}
                       {message.attachment_path ? (
-                        /\.(jpe?g|png|webp)$/i.test(message.attachment_path)
-                          ? <MessageAttachmentImage path={message.attachment_path} canDelete={true} onDelete={() => deleteMessage(message)} onDoubleTap={() => void toggleHeartReaction(message.id)} />
-                          : <MessageAttachmentFile path={message.attachment_path} />
+                        <>
+                          {/\.(jpe?g|png|webp)$/i.test(message.attachment_path)
+                            ? <MessageAttachmentImage path={message.attachment_path} canDelete={true} onDelete={() => deleteMessage(message)} onDoubleTap={() => void toggleHeartReaction(message.id)} />
+                            : <MessageAttachmentFile path={message.attachment_path} />}
+                          {message.attachment_expires_at ? <p className="mt-1 text-[10px] opacity-75">File expires at {new Date(message.attachment_expires_at).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })} (2-hour limit)</p> : null}
+                        </>
+                      ) : message.attachment_expires_at ? (
+                        <p className="my-1 text-[10px] italic text-muted-foreground">Attachment expired and was automatically deleted after 2 hours.</p>
                       ) : null}
                       {!isImageOnlyMessage ? (
                         <p className="whitespace-pre-wrap break-words text-sm">{displayedText}</p>
