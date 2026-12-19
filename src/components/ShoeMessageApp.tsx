@@ -1337,10 +1337,17 @@ export function ShoeMessageApp() {
               const previousDay = previousMessage ? getMessageDayKey(previousMessage.created_at) : null;
               const startsNewDay = messageDay !== previousDay;
               const messageAccountId = message.sender_id.startsWith("222222:") ? "222222" : "042521";
+              const previousMessageAccountId = previousMessage
+                ? previousMessage.sender_id.startsWith("222222:") ? "222222" : "042521"
+                : null;
               const isOwnMessage = message.sender_id === senderId || messageAccountId === activeAccount;
-              const sameSenderAsPrevious = previousMessage?.sender_id === message.sender_id;
-              const withinSequenceWindow = previousMessage !== null &&
-                new Date(message.created_at).getTime() - new Date(previousMessage.created_at).getTime() <= 30_000;
+              // Sender UUIDs are device-local. Group by the logged-in account instead,
+              // so messages from the same account remain one sequence across devices.
+              const sameSenderAsPrevious = previousMessageAccountId === messageAccountId;
+              const elapsedSincePrevious = previousMessage
+                ? new Date(message.created_at).getTime() - new Date(previousMessage.created_at).getTime()
+                : Number.POSITIVE_INFINITY;
+              const withinSequenceWindow = elapsedSincePrevious >= 0 && elapsedSincePrevious <= 30_000;
               const continuesSequence = !startsNewDay && sameSenderAsPrevious && withinSequenceWindow;
               const showReceivedAvatar = !isOwnMessage && !continuesSequence;
               const displayedText =
