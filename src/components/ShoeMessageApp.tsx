@@ -437,6 +437,7 @@ export function ShoeMessageApp() {
   const [activeConversationTitle, setActiveConversationTitle] = useState("General");
   const [newConversationTitle, setNewConversationTitle] = useState("");
   const messageTapRef = useRef<{ messageId: string; time: number } | null>(null);
+  const messageTapTimerRef = useRef<number | null>(null);
   const messageLongPressTimerRef = useRef<number | null>(null);
   const suppressMessageClickRef = useRef(false);
   const [openDeletePanelMessageId, setOpenDeletePanelMessageId] = useState<string | null>(null);
@@ -814,19 +815,23 @@ export function ShoeMessageApp() {
     }
     const now = Date.now();
     const previousTap = messageTapRef.current;
-    if (previousTap?.messageId === messageId && now - previousTap.time < 650) {
+    if (previousTap?.messageId === messageId && now - previousTap.time <= 280) {
+      if (messageTapTimerRef.current !== null) window.clearTimeout(messageTapTimerRef.current);
+      messageTapTimerRef.current = null;
       messageTapRef.current = null;
       setExpandedMessageTimeId(messageId);
       void toggleHeartReaction(messageId);
       return;
     }
+    if (messageTapTimerRef.current !== null) window.clearTimeout(messageTapTimerRef.current);
     setExpandedMessageTimeId((current) => current === messageId ? null : messageId);
     messageTapRef.current = { messageId, time: now };
-    window.setTimeout(() => {
+    messageTapTimerRef.current = window.setTimeout(() => {
       if (messageTapRef.current?.messageId === messageId && messageTapRef.current.time === now) {
         messageTapRef.current = null;
       }
-    }, 650);
+      messageTapTimerRef.current = null;
+    }, 280);
   }
 
   async function handleShoeClick(shoeId: number) {
@@ -1464,18 +1469,21 @@ export function ShoeMessageApp() {
                       {!isImageOnlyMessage ? (
                         <p className="whitespace-pre-wrap break-words text-sm">{displayedText}</p>
                       ) : null}
+                      {messageReactions.length > 0 ? (
+                        <button
+                          type="button"
+                          aria-label={ownHeart ? "Remove heart reaction" : "Add heart reaction"}
+                          onClick={(event) => {
+                            event.stopPropagation();
+                            void toggleHeartReaction(message.id);
+                          }}
+                          className={`absolute -bottom-2 -right-2 z-10 inline-flex size-6 items-center justify-center rounded-full border shadow-sm transition-colors ${ownHeart ? "border-rose-300 bg-rose-50 text-rose-600 dark:border-rose-900 dark:bg-rose-950/80 dark:text-rose-300" : "border-border bg-card text-muted-foreground"}`}
+                        >
+                          <Heart aria-hidden="true" className="size-3" fill={ownHeart ? "currentColor" : "none"} />
+                          {messageReactions.length > 1 ? <span className="ml-0.5 text-[9px] font-semibold">{messageReactions.length}</span> : null}
+                        </button>
+                      ) : null}
                     </div>
-{messageReactions.length > 0 ? (
-                      <button
-                        type="button"
-                        aria-label={ownHeart ? "Remove heart reaction" : "Add heart reaction"}
-                        onClick={() => void toggleHeartReaction(message.id)}
-                        className={`mt-1 inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[11px] shadow-sm transition-colors ${ownHeart ? "border-rose-300 bg-rose-50 text-rose-600 dark:border-rose-900 dark:bg-rose-950/40 dark:text-rose-300" : "border-border bg-card text-muted-foreground"}`}
-                      >
-                        <Heart aria-hidden="true" className="size-3" fill={ownHeart ? "currentColor" : "none"} />
-                        <span>{messageReactions.length}</span>
-                      </button>
-                    ) : null}
                     {isOwnMessage && message.id === lastSeenMessageId && partnerLastSeen ? (
                       <p className="mt-1 text-[10px] text-muted-foreground">
                         Seen {formatTime(partnerLastSeen)}
