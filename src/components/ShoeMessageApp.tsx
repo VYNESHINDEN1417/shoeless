@@ -431,6 +431,7 @@ export function ShoeMessageApp() {
   const [conversationSizeLoading, setConversationSizeLoading] = useState(false);
   const [completedIconClicks, setCompletedIconClicks] = useState(0);
   const [messages, setMessages] = useState<ShoeMessageRow[]>([]);
+  const [expandedMessageTimeId, setExpandedMessageTimeId] = useState<string | null>(null);
   const [conversations, setConversations] = useState<ShoeConversationRow[]>([]);
   const [activeConversationId, setActiveConversationId] = useState("00000000-0000-4000-8000-000000000001");
   const [activeConversationTitle, setActiveConversationTitle] = useState("General");
@@ -815,9 +816,11 @@ export function ShoeMessageApp() {
     const previousTap = messageTapRef.current;
     if (previousTap?.messageId === messageId && now - previousTap.time < 650) {
       messageTapRef.current = null;
+      setExpandedMessageTimeId(messageId);
       void toggleHeartReaction(messageId);
       return;
     }
+    setExpandedMessageTimeId((current) => current === messageId ? null : messageId);
     messageTapRef.current = { messageId, time: now };
     window.setTimeout(() => {
       if (messageTapRef.current?.messageId === messageId && messageTapRef.current.time === now) {
@@ -1461,14 +1464,12 @@ export function ShoeMessageApp() {
                       {!isImageOnlyMessage ? (
                         <p className="whitespace-pre-wrap break-words text-sm">{displayedText}</p>
                       ) : null}
-                      <time
-                        dateTime={message.created_at}
-                        className={`mt-1.5 block text-[10px] ${isOwnMessage ? "text-primary-foreground/75" : "text-muted-foreground"}`}
-                      >
+                    </div>
+                    {expandedMessageTimeId === message.id ? (
+                      <time dateTime={message.created_at} className={`mt-1 block text-[10px] ${isOwnMessage ? "text-right text-muted-foreground" : "text-left text-muted-foreground"}`}>
                         {formatTime(message.created_at)}
                       </time>
-
-                    </div>
+                    ) : null}
 {messageReactions.length > 0 ? (
                       <button
                         type="button"
