@@ -1244,7 +1244,7 @@ export function ShoeMessageApp() {
                   >
                     <img
                       src={SHOE_IMAGE}
-                      alt={messageAccountId === "222222" ? "Dadi" : "Mami"}
+                      alt={activeAccount === "222222" ? "Dadi" : "Mami"}
                       width={1280}
                       height={1280}
                       loading="eager"
