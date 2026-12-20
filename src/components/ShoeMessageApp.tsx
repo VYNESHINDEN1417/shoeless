@@ -795,7 +795,11 @@ export function ShoeMessageApp() {
     if (messageLongPressTimerRef.current !== null) window.clearTimeout(messageLongPressTimerRef.current);
     messageLongPressTimerRef.current = window.setTimeout(() => {
       suppressMessageClickRef.current = true;
-      if (messageTapRef.current?.messageId === messageId) messageTapRef.current = null;
+      if (messageTapRef.current?.messageId === messageId) {
+        messageTapRef.current = null;
+        if (messageTapTimerRef.current !== null) window.clearTimeout(messageTapTimerRef.current);
+        messageTapTimerRef.current = null;
+      }
       setOpenDeletePanelMessageId(messageId);
       messageLongPressTimerRef.current = null;
     }, 550);
@@ -813,22 +817,26 @@ export function ShoeMessageApp() {
       suppressMessageClickRef.current = false;
       return;
     }
+
     const now = Date.now();
     const previousTap = messageTapRef.current;
+
+    // A second tap within the recognition window cancels the pending single-tap action.
     if (previousTap?.messageId === messageId && now - previousTap.time <= 280) {
       if (messageTapTimerRef.current !== null) window.clearTimeout(messageTapTimerRef.current);
       messageTapTimerRef.current = null;
       messageTapRef.current = null;
-      setExpandedMessageTimeId(messageId);
       void toggleHeartReaction(messageId);
       return;
     }
+
+    // A tap on another message starts a fresh recognition window.
     if (messageTapTimerRef.current !== null) window.clearTimeout(messageTapTimerRef.current);
-    setExpandedMessageTimeId((current) => current === messageId ? null : messageId);
     messageTapRef.current = { messageId, time: now };
     messageTapTimerRef.current = window.setTimeout(() => {
       if (messageTapRef.current?.messageId === messageId && messageTapRef.current.time === now) {
         messageTapRef.current = null;
+        setExpandedMessageTimeId((current) => current === messageId ? null : messageId);
       }
       messageTapTimerRef.current = null;
     }, 280);
