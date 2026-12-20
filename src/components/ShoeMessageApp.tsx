@@ -1374,7 +1374,7 @@ export function ShoeMessageApp() {
             role="log"
             aria-label="Conversation messages"
             aria-live="polite"
-            className={`flex min-h-0 flex-1 flex-col gap-0 overflow-y-auto overscroll-contain px-3 ${visibleMessages.length > 0 ? "border-y border-border py-5" : ""}`}
+            className={`flex min-h-0 flex-1 flex-col gap-0 overflow-y-auto overscroll-contain px-1 ${visibleMessages.length > 0 ? "border-y border-border py-5" : ""}`}
           >
             {loadingMessages && visibleMessages.length === 0 ? (
               <p className="m-auto text-sm text-muted-foreground">Loading conversation…</p>
@@ -1436,7 +1436,7 @@ export function ShoeMessageApp() {
                     </div>
                   ) : null}
                   <article
-                  className={`flex items-end gap-3 ${isOwnMessage ? "justify-end" : ""}`}
+                  className={`flex w-full items-end gap-2 ${isOwnMessage ? "justify-end" : "justify-start"}`}
                 >
                   {showReceivedAvatar ? (
                     <img
@@ -1445,12 +1445,12 @@ export function ShoeMessageApp() {
                       width={48}
                       height={48}
                       loading="lazy"
-                      className="size-12 shrink-0 rounded-sm border border-border bg-card object-contain"
+                      className="size-9 shrink-0 rounded-full border-0 bg-transparent object-contain"
                     />
                   ) : !isOwnMessage ? (
-                    <span aria-hidden="true" className="size-12 shrink-0" />
+                    <span aria-hidden="true" className="size-9 shrink-0" />
                   ) : null}
-                  <div className={`max-w-[82%] ${isOwnMessage ? "text-right" : ""}`}>
+                  <div className={`max-w-[82%] ${isOwnMessage ? "text-right" : "mr-auto"}`}>
                     {!continuesSequence ? (
                       <p className="mb-1 text-[11px] text-muted-foreground">
                         {isOwnMessage ? `You · ${activeAccount}` : message.sender_id.startsWith("222222:") ? "222222" : "042521"}
@@ -1504,7 +1504,7 @@ export function ShoeMessageApp() {
                   </div>
                   </article>
                   {expandedMessageTimeId === message.id ? (
-                    <div className={`mt-1 flex ${isOwnMessage ? "justify-end pr-1" : "justify-start pl-[3.75rem]"}`}>
+                    <div className={`mt-1 flex ${isOwnMessage ? "justify-end pr-1" : "justify-start pl-[2.75rem]"}`}>
                       <time dateTime={message.created_at} className="block text-[10px] leading-4 text-muted-foreground">
                         {formatTime(message.created_at)}
                       </time>
