@@ -1363,11 +1363,15 @@ export function ShoeMessageApp() {
             {visibleMessages.map((message, index) => {
               const messageDay = getMessageDayKey(message.created_at);
               const previousMessage = index > 0 ? visibleMessages[index - 1] : null;
+              const nextMessage = index < visibleMessages.length - 1 ? visibleMessages[index + 1] : null;
               const previousDay = previousMessage ? getMessageDayKey(previousMessage.created_at) : null;
               const startsNewDay = messageDay !== previousDay;
               const messageAccountId = getMessageAccountId(message.sender_id);
               const previousMessageAccountId = previousMessage
                 ? getMessageAccountId(previousMessage.sender_id)
+                : null;
+              const nextMessageAccountId = nextMessage
+                ? getMessageAccountId(nextMessage.sender_id)
                 : null;
               const isOwnMessage = message.sender_id === senderId || message.sender_id === legacySenderId || messageAccountId === activeAccount;
               // Sender UUIDs are device-local. Group by account identity, never device UUID.
@@ -1377,6 +1381,19 @@ export function ShoeMessageApp() {
                 : Number.POSITIVE_INFINITY;
               const withinSequenceWindow = elapsedSincePrevious >= 0 && elapsedSincePrevious <= 30_000;
               const continuesSequence = !startsNewDay && sameSenderAsPrevious && withinSequenceWindow;
+              const elapsedUntilNext = nextMessage
+                ? new Date(nextMessage.created_at).getTime() - new Date(message.created_at).getTime()
+                : Number.POSITIVE_INFINITY;
+              const continuesIntoNext = Boolean(
+                nextMessage &&
+                getMessageDayKey(nextMessage.created_at) === messageDay &&
+                nextMessageAccountId === messageAccountId &&
+                elapsedUntilNext >= 0 &&
+                elapsedUntilNext <= 30_000
+              );
+              const bubbleTailClass = continuesSequence
+                ? continuesIntoNext ? "rounded-tr-md rounded-br-md" : "rounded-tr-md"
+                : continuesIntoNext ? "rounded-br-md" : "rounded-br-md";
               const showReceivedAvatar = !isOwnMessage && !continuesSequence;
               const displayedText =
                 message.shoe_id !== null
@@ -1420,7 +1437,7 @@ export function ShoeMessageApp() {
                       </p>
                     ) : null}
                     <div
-                      className={`relative touch-manipulation rounded-3xl px-3 py-2.5 ${isOwnMessage ? "rounded-br-md bg-blue-600 text-white" : "rounded-bl-md bg-slate-100 text-slate-800 dark:bg-slate-200 dark:text-slate-900"}`}
+                      className={`relative touch-manipulation rounded-3xl px-3 py-2.5 ${isOwnMessage ? `${bubbleTailClass} bg-blue-600 text-white` : "rounded-bl-md bg-slate-100 text-slate-800 dark:bg-slate-200 dark:text-slate-900"}`}
                       onPointerDown={(event) => startMessageLongPress(message.id, event)}
                       onPointerUp={endMessageLongPress}
                       onPointerLeave={endMessageLongPress}
