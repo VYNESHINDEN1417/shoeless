@@ -805,25 +805,27 @@ export function ShoeMessageApp() {
   }
 
   function startReplySwipe(messageId: string, isOwnMessage: boolean, event: React.PointerEvent<HTMLDivElement>) {
-    if (event.pointerType === "mouse" && event.button !== 0) return;
+    if (!event.isPrimary || (event.pointerType === "mouse" && event.button !== 0)) return;
+    // Do not capture on pointer-down: that can interfere with the browser's
+    // touch gesture arbitration before we know this is a horizontal reply swipe.
     replySwipeRef.current = { messageId, startX: event.clientX, startY: event.clientY, active: false, offset: 0 };
-    event.currentTarget.setPointerCapture?.(event.pointerId);
   }
   function moveReplySwipe(messageId: string, isOwnMessage: boolean, event: React.PointerEvent<HTMLDivElement>) {
     const gesture = replySwipeRef.current;
     if (!gesture || gesture.messageId !== messageId) return;
     const dx = event.clientX - gesture.startX;
     const dy = event.clientY - gesture.startY;
-    if (!gesture.active && Math.abs(dx) > 8 && Math.abs(dx) > Math.abs(dy) * 1.2) {
+    if (!gesture.active && Math.abs(dx) > 10 && Math.abs(dx) > Math.abs(dy) * 1.15) {
       gesture.active = true;
+      // Capture only after horizontal intent is established. This keeps
+      // vertical scrolling native while ensuring the rest of a reply swipe
+      // remains attached to the message even if the finger leaves its bounds.
+      try { event.currentTarget.setPointerCapture(event.pointerId); } catch { /* pointer may already be released */ }
       endMessageLongPress();
     }
     if (gesture.active) {
       event.preventDefault();
-      // Accept either horizontal direction on every message. This avoids
-      // sender-side direction mismatches on touch devices while preserving
-      // vertical scrolling through touch-pan-y.
-      gesture.offset = Math.max(-88, Math.min(88, dx));
+      gesture.offset = Math.max(-104, Math.min(104, dx));
       setReplySwipe({ messageId, offset: gesture.offset });
     }
   }
