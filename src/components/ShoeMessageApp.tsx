@@ -805,40 +805,19 @@ export function ShoeMessageApp() {
   }
 
   function startReplySwipe(messageId: string, isOwnMessage: boolean, event: React.PointerEvent<HTMLDivElement>) {
-    // Touch input is handled by the dedicated touch handlers below. Keeping
-    // pointer handling for mouse avoids competing touch/pointer event streams.
-    if (event.pointerType === "touch" || !event.isPrimary || (event.pointerType === "mouse" && event.button !== 0)) return;
+    if (!event.isPrimary || (event.pointerType === "mouse" && event.button !== 0)) return;
+    // Capture immediately so horizontal drags keep updating the bubble even when
+    // the finger leaves its original bounds. touch-action: pan-y keeps vertical
+    // conversation scrolling native while horizontal movement stays with us.
     replySwipeRef.current = { messageId, startX: event.clientX, startY: event.clientY, active: false, offset: 0 };
+    try { event.currentTarget.setPointerCapture(event.pointerId); } catch { /* capture may be unavailable */ }
   }
   function moveReplySwipe(messageId: string, isOwnMessage: boolean, event: React.PointerEvent<HTMLDivElement>) {
-    if (event.pointerType === "touch") return;
     const gesture = replySwipeRef.current;
     if (!gesture || gesture.messageId !== messageId) return;
     const dx = event.clientX - gesture.startX;
     const dy = event.clientY - gesture.startY;
-    if (!gesture.active && Math.abs(dx) > 10 && Math.abs(dx) > Math.abs(dy) * 1.15) {
-      gesture.active = true;
-      try { event.currentTarget.setPointerCapture(event.pointerId); } catch { /* pointer may already be released */ }
-      endMessageLongPress();
-    }
-    if (gesture.active) {
-      event.preventDefault();
-      gesture.offset = Math.max(-104, Math.min(104, dx));
-      setReplySwipe({ messageId, offset: gesture.offset });
-    }
-  }
-  function startReplyTouch(messageId: string, event: React.TouchEvent<HTMLDivElement>) {
-    const touch = event.touches[0];
-    if (!touch) return;
-    replySwipeRef.current = { messageId, startX: touch.clientX, startY: touch.clientY, active: false, offset: 0 };
-  }
-  function moveReplyTouch(messageId: string, event: React.TouchEvent<HTMLDivElement>) {
-    const gesture = replySwipeRef.current;
-    const touch = event.touches[0];
-    if (!gesture || gesture.messageId !== messageId || !touch) return;
-    const dx = touch.clientX - gesture.startX;
-    const dy = touch.clientY - gesture.startY;
-    if (!gesture.active && Math.abs(dx) > 10 && Math.abs(dx) > Math.abs(dy) * 1.15) {
+    if (!gesture.active && Math.abs(dx) > 4 && Math.abs(dx) > Math.abs(dy) * 1.05) {
       gesture.active = true;
       endMessageLongPress();
     }
