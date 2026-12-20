@@ -1445,7 +1445,7 @@ export function ShoeMessageApp() {
                       width={48}
                       height={48}
                       loading="lazy"
-                      className="size-9 shrink-0 rounded-full border-0 bg-transparent object-contain"
+                      className="size-9 shrink-0 bg-transparent object-contain"
                     />
                   ) : !isOwnMessage ? (
                     <span aria-hidden="true" className="size-9 shrink-0" />
@@ -1457,7 +1457,7 @@ export function ShoeMessageApp() {
                       </p>
                     ) : null}
                     <div
-                      className={`relative touch-manipulation rounded-3xl px-3 py-2.5 ${isOwnMessage ? `${bubbleTailClass} bg-blue-600 text-white` : "rounded-bl-md bg-slate-100 text-slate-800 dark:bg-slate-200 dark:text-slate-900"}`}
+                      className={`relative touch-manipulation rounded-3xl px-3 py-2.5 ${isOwnMessage ? `${bubbleTailClass} bg-blue-600 text-white` : `${continuesSequence ? continuesIntoNext ? "rounded-tl-md rounded-bl-md" : "rounded-tl-md" : "rounded-bl-md"} bg-slate-100 text-slate-800 dark:bg-slate-200 dark:text-slate-900`}`}
                       onPointerDown={(event) => startMessageLongPress(message.id, event)}
                       onPointerUp={endMessageLongPress}
                       onPointerLeave={endMessageLongPress}
