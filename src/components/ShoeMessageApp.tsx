@@ -1370,7 +1370,7 @@ export function ShoeMessageApp() {
             role="log"
             aria-label="Conversation messages"
             aria-live="polite"
-            className={`flex min-h-0 flex-1 flex-col gap-0 overflow-y-auto overscroll-contain pr-3 ${visibleMessages.length > 0 ? "border-y border-border py-5" : ""}`}
+            className={`flex min-h-0 flex-1 flex-col gap-0 overflow-y-auto overscroll-contain ${visibleMessages.length > 0 ? "border-y border-border py-5" : ""}`}
           >
             {loadingMessages && visibleMessages.length === 0 ? (
               <p className="m-auto text-sm text-muted-foreground">Loading conversation…</p>
@@ -1432,7 +1432,7 @@ export function ShoeMessageApp() {
                     </div>
                   ) : null}
                   <article
-                  className={`flex items-end gap-3 ${isOwnMessage ? " -mr-3 justify-end" : ""}`}
+                  className={`flex items-end gap-3 ${isOwnMessage ? "justify-end" : ""}`}
                 >
                   {showReceivedAvatar ? (
                     <img
@@ -1485,7 +1485,7 @@ export function ShoeMessageApp() {
                             event.stopPropagation();
                             void toggleHeartReaction(message.id);
                           }}
-                          className={`absolute -bottom-1 -right-1 z-10 inline-flex size-[18px] items-center justify-center rounded-full border shadow-sm transition-colors ${ownHeart ? "border-rose-300 bg-rose-50 text-rose-600 dark:border-rose-900 dark:bg-rose-950/80 dark:text-rose-300" : "border-border bg-card text-muted-foreground"}`}
+                          className={`absolute bottom-1 right-1 z-10 inline-flex size-[18px] items-center justify-center rounded-full border shadow-sm transition-colors ${ownHeart ? "border-rose-300 bg-rose-50 text-rose-600 dark:border-rose-900 dark:bg-rose-950/80 dark:text-rose-300" : "border-border bg-card text-muted-foreground"}`}
                         >
                           <Heart aria-hidden="true" className="size-2.5" fill={ownHeart ? "currentColor" : "none"} />
                           {messageReactions.length > 1 ? <span className="ml-0.5 text-[9px] font-semibold">{messageReactions.length}</span> : null}
@@ -1598,51 +1598,3 @@ export function ShoeMessageApp() {
             ) : null}
             {isSending && selectedImage ? <p role="status" className="flex items-center gap-2 text-xs text-muted-foreground"><LoaderCircle aria-hidden="true" className="size-3 animate-spin" /> Uploading attachment…</p> : null}
             {recordingError ? <p role="alert" className="text-xs text-destructive">{recordingError}</p> : null}
-            <div className="flex w-full min-w-0 items-center gap-0.5 rounded-xl border border-white/10 bg-slate-900/95 px-1.5 py-1.5 shadow-sm">
-              <button type="button" aria-label="Attach a file" disabled={isSending || !senderId} onClick={() => fileInputRef.current?.click()} className="grid size-8 shrink-0 place-items-center text-[#a9bbff]"><Plus className="size-5" /></button>
-              <button type="button" aria-label="Open camera" disabled={isSending || !senderId} onClick={() => cameraInputRef.current?.click()} className="grid size-8 shrink-0 place-items-center text-[#a9bbff]"><Camera className="size-5" /></button>
-              <button type="button" aria-label="Open gallery" disabled={isSending || !senderId} onClick={() => imageInputRef.current?.click()} className="grid size-8 shrink-0 place-items-center text-[#a9bbff]"><ImageIcon className="size-5" /></button>
-              <button type="button" aria-label={isRecording ? "Stop recording" : "Record audio"} disabled={isSending || !senderId} onClick={() => isRecording ? stopAudioRecording() : void startAudioRecording()} className="grid size-8 shrink-0 place-items-center text-[#a9bbff]">{isRecording ? <Square className="size-4 fill-current" /> : <Mic className="size-5" />}</button>
-              <div className="relative flex h-10 min-w-0 flex-1 items-center rounded-full bg-black px-3">
-                <Input aria-label="Write a message" name="message" value={reply} onChange={(event) => setReply(event.target.value)} placeholder={isRecording ? "Recording audio…" : "Message"} autoComplete="off" maxLength={2000} className="h-9 min-w-0 border-0 bg-transparent px-0 text-[13px] text-white shadow-none placeholder:text-white/65 focus-visible:ring-0" />
-                <button type="button" aria-label="Open emoji list" onClick={() => setEmojiPickerOpen((open) => !open)} className="ml-1 grid size-7 shrink-0 place-items-center text-[#a9bbff]"><Smile className="size-5" /></button>
-                {emojiPickerOpen ? <div role="dialog" aria-label="Emoji picker" className="absolute bottom-full right-0 z-50 mb-3 grid w-64 grid-cols-8 gap-1 rounded-xl border border-border bg-background p-2 shadow-xl">{["😀","😂","🥹","😍","😘","😊","😭","😎","🤔","🙄","❤️","💕","🔥","👍","🙏","🎉","👏","🥰","😅","💀","✨","💙","🤍","🤣","😴","🤝","🥳","😢","😡","💯","🫶","👀"].map((emoji) => <button key={emoji} type="button" onClick={() => insertEmoji(emoji)} className="grid size-7 place-items-center rounded hover:bg-accent">{emoji}</button>)}</div> : null}
-              </div>
-              {reply.trim() || selectedImage ? <button type="submit" aria-label="Send message" disabled={isSending || !senderId} className="grid size-8 shrink-0 place-items-center text-[#a9bbff]">{isSending ? <LoaderCircle className="size-5 animate-spin" /> : <Send className="size-5" />}</button> : <button type="button" aria-label="Send thumbs up" disabled={isSending || !senderId} onClick={() => void sendThumbsUp()} className="grid size-8 shrink-0 place-items-center text-[#a9bbff]"><ThumbsUp className="size-5 fill-current" /></button>}
-            </div>
-          </form>
-        </main>
-      </div>
-      <Dialog open={conversationSettingsOpen} onOpenChange={setConversationSettingsOpen}>
-        <DialogContent className="max-w-sm">
-          <DialogTitle>Conversation settings</DialogTitle>
-          <div className="space-y-3 text-sm">
-            <div className="flex items-center justify-between gap-4 border-b border-border pb-3">
-              <span className="text-muted-foreground">Talking to</span>
-              <span className="font-medium">{conversationPartnerName}</span>
-            </div>
-            <div className="flex items-center justify-between gap-4">
-              <span className="text-muted-foreground">Last active</span>
-              <span className="font-medium">{partnerStatus}</span>
-            </div>
-            <div className="flex items-center justify-between gap-4">
-              <span className="text-muted-foreground">Connection</span>
-              <span className="font-medium capitalize">{realtimeStatus}</span>
-            </div>
-            <div className="flex items-center justify-between gap-4">
-              <span className="text-muted-foreground">Conversation storage</span>
-              <span className="font-medium tabular-nums">{formattedConversationSize}</span>
-            </div>
-            {conversationSize ? (
-              <div className="flex items-center justify-between gap-4 text-xs text-muted-foreground">
-                <span>Database · Attachments</span>
-                <span className="tabular-nums">{formatBytes(conversationSize.database_bytes)} · {formatBytes(conversationSize.attachment_bytes)}</span>
-              </div>
-            ) : null}
-            <p className="text-xs text-muted-foreground">Measures the shoe_messages table allocation (including indexes and TOAST) plus the stored bytes of images actually attached to conversation messages. Unreferenced bucket files and shared Supabase overhead are excluded.</p>
-          </div>
-        </DialogContent>
-      </Dialog>
-    </div>
-  );
-}
