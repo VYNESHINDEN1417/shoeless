@@ -1374,7 +1374,7 @@ export function ShoeMessageApp() {
             role="log"
             aria-label="Conversation messages"
             aria-live="polite"
-            className={`flex min-h-0 flex-1 flex-col gap-0 overflow-y-auto overscroll-contain px-1 ${visibleMessages.length > 0 ? "border-y border-border py-5" : ""}`}
+            className={`flex min-h-0 flex-1 flex-col gap-0 overflow-y-auto overscroll-contain px-3 ${visibleMessages.length > 0 ? "border-y border-border py-5" : ""}`}
           >
             {loadingMessages && visibleMessages.length === 0 ? (
               <p className="m-auto text-sm text-muted-foreground">Loading conversation…</p>
@@ -1424,6 +1424,8 @@ export function ShoeMessageApp() {
                 (reaction) => reaction.message_id === message.id && reaction.reaction === "heart",
               );
               const ownHeart = messageReactions.some((reaction) => reaction.sender_id === senderId);
+              const heartingAccounts = new Set(messageReactions.map((reaction) => getMessageAccountId(reaction.sender_id)));
+              const isMutualHeart = heartingAccounts.size >= 2;
               return (
                 <div key={message.id} className={`${continuesSequence ? "mt-1 space-y-1" : index === 0 ? "space-y-1" : "mt-5 space-y-1"}`}>
                   {startsNewDay ? (
@@ -1482,18 +1484,23 @@ export function ShoeMessageApp() {
                         <p className="whitespace-pre-wrap break-words text-sm">{displayedText}</p>
                       ) : null}
                       {messageReactions.length > 0 ? (
-                        <button
-                          type="button"
-                          aria-label={ownHeart ? "Remove heart reaction" : "Add heart reaction"}
-                          onClick={(event) => {
-                            event.stopPropagation();
-                            void toggleHeartReaction(message.id);
-                          }}
-                          className={`absolute bottom-[1px] -right-1 z-10 inline-flex size-[18px] translate-x-1/4 translate-y-1/4 items-center justify-center rounded-full border shadow-sm transition-colors ${ownHeart ? "border-rose-300 bg-rose-50 text-rose-600 dark:border-rose-900 dark:bg-rose-950/80 dark:text-rose-300" : "border-border bg-card text-muted-foreground"}`}
-                        >
-                          <Heart aria-hidden="true" className="size-2.5" fill={ownHeart ? "currentColor" : "none"} />
-                          {messageReactions.length > 1 ? <span className="ml-0.5 text-[9px] font-semibold">{messageReactions.length}</span> : null}
-                        </button>
+                        <div className="absolute bottom-0 right-1 z-20 flex translate-y-1/2 items-center gap-1">
+                          <button
+                            type="button"
+                            aria-label={ownHeart ? "Remove heart reaction" : "Add heart reaction"}
+                            onClick={(event) => {
+                              event.stopPropagation();
+                              void toggleHeartReaction(message.id);
+                            }}
+                            className={`inline-flex min-h-[20px] min-w-[20px] items-center justify-center rounded-full border px-1 shadow-sm transition-colors ${ownHeart ? "border-rose-300 bg-rose-50 text-rose-600 dark:border-rose-900 dark:bg-rose-950/80 dark:text-rose-300" : "border-border bg-card text-muted-foreground"}`}
+                          >
+                            <Heart aria-hidden="true" className="size-2.5" fill={ownHeart ? "currentColor" : "none"} />
+                            {messageReactions.length > 1 ? <span className="ml-0.5 text-[9px] font-semibold">{messageReactions.length}</span> : null}
+                          </button>
+                          {isMutualHeart ? (
+                            <span className="inline-flex h-5 items-center rounded-sm border border-rose-300 bg-rose-50 px-1.5 text-[9px] font-bold tracking-wide text-rose-600 shadow-sm dark:border-rose-900 dark:bg-rose-950/90 dark:text-rose-300">BOTH</span>
+                          ) : null}
+                        </div>
                       ) : null}
                     </div>
                     {isOwnMessage && message.id === lastSeenMessageId && partnerLastSeen ? (
