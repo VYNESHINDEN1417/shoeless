@@ -16,6 +16,10 @@ import {
 import { advanceRevealClick, isAllowedUsername, SECOND_ACCESS_ID, SHOE_MESSAGES } from "@/lib/shoeshoe";
 
 const SHOE_IMAGE = "https://shoeless.vercel.app/20261208_105117.png?v=2";
+const PROFILE_IMAGES: Record<string, string> = {
+  "222222": "https://raw.githubusercontent.com/VYNESHINDEN1417/shoeless/main/dadi.png",
+  "042521": "https://raw.githubusercontent.com/VYNESHINDEN1417/shoeless/main/mami.png",
+};
 type ShoeMessageRow = Tables<"shoe_messages">;
 type ShoeConversationRow = Tables<"shoe_conversations">;
 type Screen = "login" | "catalogue" | "conversations" | "conversation";
@@ -1239,8 +1243,8 @@ export function ShoeMessageApp() {
                     onClick={() => void handleShoeClick(shoe.shoeId)}
                   >
                     <img
-                      src={SHOE_IMAGE}
-                      alt=""
+                      src={PROFILE_IMAGES[messageAccountId] ?? SHOE_IMAGE}
+                      alt={messageAccountId === "222222" ? "Dadi" : "Mami"}
                       width={1280}
                       height={1280}
                       loading="eager"
