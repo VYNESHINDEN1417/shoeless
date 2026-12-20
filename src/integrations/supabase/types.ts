@@ -10,38 +10,14 @@ export type Database = {
   // Allows to automatically instantiate createClient with right options
   // instead of createClient<Database, { PostgrestVersion: 'XX' }>(URL, KEY)
   __InternalSupabase: {
-    PostgrestVersion: "17.2"
+    PostgrestVersion: "17.1"
   }
   public: {
     Tables: {
-      shoe_conversations: {
-        Row: {
-          created_at: string
-          created_by: string
-          id: string
-          title: string
-        }
-        ComputedFields: never
-        Insert: {
-          created_at?: string
-          created_by?: string
-          id?: string
-          title: string
-        }
-        Update: {
-          created_at?: string
-          created_by?: string
-          id?: string
-          title?: string
-        }
-        Relationships: []
-      }
       shoe_messages: {
         Row: {
           attachment_path: string | null
-          attachment_expires_at: string | null
           content: string
-          conversation_id: string
           created_at: string
           id: string
           sender_id: string
@@ -50,9 +26,7 @@ export type Database = {
         ComputedFields: never
         Insert: {
           attachment_path?: string | null
-          attachment_expires_at?: string | null
           content: string
-          conversation_id?: string
           created_at?: string
           id?: string
           sender_id: string
@@ -60,37 +34,11 @@ export type Database = {
         }
         Update: {
           attachment_path?: string | null
-          attachment_expires_at?: string | null
           content?: string
-          conversation_id?: string
           created_at?: string
           id?: string
           sender_id?: string
           shoe_id?: number | null
-        }
-        Relationships: [
-          {
-            foreignKeyName: "shoe_messages_conversation_id_fkey"
-            columns: ["conversation_id"]
-            isOneToOne: false
-            referencedRelation: "shoe_conversations"
-            referencedColumns: ["id"]
-          },
-        ]
-      }
-      shoe_presence: {
-        Row: {
-          account_id: string
-          last_seen: string
-        }
-        ComputedFields: never
-        Insert: {
-          account_id: string
-          last_seen?: string
-        }
-        Update: {
-          account_id?: string
-          last_seen?: string
         }
         Relationships: []
       }
@@ -99,14 +47,7 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
-      get_shoe_conversation_size: {
-        Args: Record<PropertyKey, never>
-        Returns: {
-          attachment_bytes: number
-          database_bytes: number
-          total_bytes: number
-        }[]
-      }
+      [_ in never]: never
     }
     Enums: {
       [_ in never]: never
