@@ -1526,15 +1526,14 @@ export function ShoeMessageApp() {
                       </p>
                     ) : null}
                     <div
-                      style={{ transform: `translateX(${replySwipe?.messageId === message.id ? replySwipe.offset : 0}px) scale(${replySwipe?.messageId === message.id && Math.abs(replySwipe.offset) > 8 ? 1 - Math.abs(replySwipe.offset) / 1800 : 1})`, transition: replySwipe?.messageId === message.id ? "none" : "transform 180ms cubic-bezier(.2,.8,.2,1)" }}
-                      className={`relative touch-pan-y rounded-3xl px-3 py-2.5 ${isOwnMessage ? `${bubbleTailClass} bg-blue-600 text-white` : `${continuesSequence ? continuesIntoNext ? "rounded-tl-md rounded-bl-md" : "rounded-tl-md" : "rounded-bl-md"} bg-slate-100 text-slate-800 dark:bg-slate-200 dark:text-slate-900`}`}
                       style={{ touchAction: "pan-y", transform: `translateX(${replySwipe?.messageId === message.id ? replySwipe.offset : 0}px) scale(${replySwipe?.messageId === message.id && Math.abs(replySwipe.offset) > 8 ? 1 - Math.abs(replySwipe.offset) / 1800 : 1})`, transition: replySwipe?.messageId === message.id ? "none" : "transform 180ms cubic-bezier(.2,.8,.2,1)" }}
+                      className={`relative touch-pan-y rounded-3xl px-3 py-2.5 ${isOwnMessage ? `${bubbleTailClass} bg-blue-600 text-white` : `${continuesSequence ? continuesIntoNext ? "rounded-tl-md rounded-bl-md" : "rounded-tl-md" : "rounded-bl-md"} bg-slate-100 text-slate-800 dark:bg-slate-200 dark:text-slate-900`}`}
                       onPointerDown={(event) => { startReplySwipe(message.id, isOwnMessage, event); startMessageLongPress(message.id, event); }}
                       onPointerMove={(event) => moveReplySwipe(message.id, isOwnMessage, event)}
                       onPointerUp={() => endReplySwipe(message.id)}
                       onPointerLeave={() => { if (!replySwipeRef.current?.active) endMessageLongPress(); }}
                       onPointerCancel={() => endReplySwipe(message.id)}
-                      onTouchStart={(event) => { startReplyTouch(message.id, event); startMessageLongPress(message.id, event as unknown as React.PointerEvent<HTMLDivElement>); }}
+                      onTouchStart={(event) => startReplyTouch(message.id, event)}
                       onTouchMove={(event) => moveReplyTouch(message.id, event)}
                       onTouchEnd={() => endReplySwipe(message.id)}
                       onTouchCancel={() => endReplySwipe(message.id)}
