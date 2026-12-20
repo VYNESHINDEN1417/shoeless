@@ -1465,11 +1465,6 @@ export function ShoeMessageApp() {
                         <p className="whitespace-pre-wrap break-words text-sm">{displayedText}</p>
                       ) : null}
                     </div>
-                    {expandedMessageTimeId === message.id ? (
-                      <time dateTime={message.created_at} className={`mt-1 block text-[10px] ${isOwnMessage ? "text-right text-muted-foreground" : "text-left text-muted-foreground"}`}>
-                        {formatTime(message.created_at)}
-                      </time>
-                    ) : null}
 {messageReactions.length > 0 ? (
                       <button
                         type="button"
@@ -1488,6 +1483,13 @@ export function ShoeMessageApp() {
                     ) : null}
                   </div>
                   </article>
+                  {expandedMessageTimeId === message.id ? (
+                    <div className={`mt-1 flex ${isOwnMessage ? "justify-end pr-1" : "justify-start pl-[3.75rem]"}`}>
+                      <time dateTime={message.created_at} className="block text-[10px] leading-4 text-muted-foreground">
+                        {formatTime(message.created_at)}
+                      </time>
+                    </div>
+                  ) : null}
                 </div>
               );
             })}
