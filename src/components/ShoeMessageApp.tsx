@@ -1243,7 +1243,7 @@ export function ShoeMessageApp() {
                     onClick={() => void handleShoeClick(shoe.shoeId)}
                   >
                     <img
-                      src={PROFILE_IMAGES[messageAccountId] ?? SHOE_IMAGE}
+                      src={SHOE_IMAGE}
                       alt={messageAccountId === "222222" ? "Dadi" : "Mami"}
                       width={1280}
                       height={1280}
@@ -1440,7 +1440,7 @@ export function ShoeMessageApp() {
                 >
                   {showReceivedAvatar ? (
                     <img
-                      src={SHOE_IMAGE}
+                      src={PROFILE_IMAGES[messageAccountId] ?? SHOE_IMAGE}
                       alt=""
                       width={48}
                       height={48}
