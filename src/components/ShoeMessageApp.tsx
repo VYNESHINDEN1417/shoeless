@@ -455,7 +455,7 @@ export function ShoeMessageApp() {
   const reactionLocksRef = useRef<Set<string>>(new Set());
   const [reply, setReply] = useState("");
   const [replyTargetId, setReplyTargetId] = useState<string | null>(null);
-  const replySwipeRef = useRef<{ messageId: string; startX: number; startY: number; active: boolean } | null>(null);
+  const replySwipeRef = useRef<{ messageId: string; startX: number; startY: number; active: boolean; offset: number } | null>(null);
   const [replySwipe, setReplySwipe] = useState<{ messageId: string; offset: number } | null>(null);
   const [selectedImage, setSelectedImage] = useState<File | null>(null);
   const [emojiPickerOpen, setEmojiPickerOpen] = useState(false);
@@ -806,19 +806,34 @@ export function ShoeMessageApp() {
 
   function startReplySwipe(messageId: string, event: React.PointerEvent<HTMLDivElement>) {
     if (event.pointerType === "mouse" && event.button !== 0) return;
-    replySwipeRef.current = { messageId, startX: event.clientX, startY: event.clientY, active: false };
+    replySwipeRef.current = { messageId, startX: event.clientX, startY: event.clientY, active: false, offset: 0 };
     event.currentTarget.setPointerCapture?.(event.pointerId);
   }
   function moveReplySwipe(messageId: string, event: React.PointerEvent<HTMLDivElement>) {
-    const gesture = replySwipeRef.current; if (!gesture || gesture.messageId !== messageId) return;
-    const dx = event.clientX - gesture.startX, dy = event.clientY - gesture.startY;
-    if (!gesture.active && Math.abs(dx) > 8 && Math.abs(dx) > Math.abs(dy) * 1.2) { gesture.active = true; endMessageLongPress(); }
-    if (gesture.active) { event.preventDefault(); setReplySwipe({ messageId, offset: Math.max(-88, Math.min(0, dx)) }); }
+    const gesture = replySwipeRef.current;
+    if (!gesture || gesture.messageId !== messageId) return;
+    const dx = event.clientX - gesture.startX;
+    const dy = event.clientY - gesture.startY;
+    if (!gesture.active && Math.abs(dx) > 8 && Math.abs(dx) > Math.abs(dy) * 1.2) {
+      gesture.active = true;
+      endMessageLongPress();
+    }
+    if (gesture.active) {
+      event.preventDefault();
+      gesture.offset = Math.max(-88, Math.min(0, dx));
+      setReplySwipe({ messageId, offset: gesture.offset });
+    }
   }
   function endReplySwipe(messageId: string) {
     const gesture = replySwipeRef.current;
-    if (gesture?.messageId === messageId && gesture.active && (replySwipe?.offset ?? 0) <= -58) { setReplyTargetId(messageId); setOpenDeletePanelMessageId(null); setExpandedMessageTimeId(null); }
-    replySwipeRef.current = null; setReplySwipe(null); endMessageLongPress();
+    if (gesture?.messageId === messageId && gesture.active && gesture.offset <= -58) {
+      setReplyTargetId(messageId);
+      setOpenDeletePanelMessageId(null);
+      setExpandedMessageTimeId(null);
+    }
+    replySwipeRef.current = null;
+    setReplySwipe(null);
+    endMessageLongPress();
   }
 
   function startMessageLongPress(messageId: string, event: React.PointerEvent<HTMLDivElement>) {
