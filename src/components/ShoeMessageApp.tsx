@@ -820,9 +820,10 @@ export function ShoeMessageApp() {
     }
     if (gesture.active) {
       event.preventDefault();
-      gesture.offset = isOwnMessage
-        ? Math.max(-88, Math.min(0, dx))
-        : Math.min(88, Math.max(0, dx));
+      // Accept either horizontal direction on every message. This avoids
+      // sender-side direction mismatches on touch devices while preserving
+      // vertical scrolling through touch-pan-y.
+      gesture.offset = Math.max(-88, Math.min(88, dx));
       setReplySwipe({ messageId, offset: gesture.offset });
     }
   }
