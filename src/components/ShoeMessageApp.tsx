@@ -497,8 +497,7 @@ export function ShoeMessageApp() {
 
     setLoginTapProgress(null);
     setRevealedLoginShoeId(shoeId);
-    setSentLoginShoeId(shoeId);
-    if (loginStrokeTimerRef.current !== null) window.clearTimeout(loginStrokeTimerRef.current);
+    setSentLoginShoeId(shoeId);    if (loginStrokeTimerRef.current !== null) window.clearTimeout(loginStrokeTimerRef.current);
     loginStrokeTimerRef.current = window.setTimeout(() => {
       setSentLoginShoeId((current) => current === shoeId ? null : current);
       loginStrokeTimerRef.current = null;
@@ -997,8 +996,7 @@ export function ShoeMessageApp() {
     setEmojiPickerOpen(false);
   }
 
-  async function sendThumbsUp() {
-    if (!senderId || isSending) return;
+  async function sendThumbsUp() {    if (!senderId || isSending) return;
     setIsSending(true);
     const sent = await insertMessage("👍", null, null);
     setIsSending(false);
@@ -1333,7 +1331,7 @@ export function ShoeMessageApp() {
 
   return (
     <div
-      className="relative flex h-dvh flex-col overflow-hidden bg-cover bg-center bg-no-repeat text-foreground"
+      className="relative flex h-dvh flex-col bg-cover bg-center bg-no-repeat text-foreground"
       style={{ backgroundImage: "url(/80956773dc9a4189484608b8011aec7a.jpg)" }}
     >
       <div aria-hidden="true" className="pointer-events-none absolute inset-0 bg-background/55 backdrop-blur-[1px]" />
@@ -1497,8 +1495,7 @@ export function ShoeMessageApp() {
                         Seen {formatTime(partnerLastSeen)}
                       </p>
                     ) : null}
-                  </div>
-                  </article>
+                  </div>                  </article>
                   {expandedMessageTimeId === message.id ? (
                     <div className={`mt-1 flex ${isOwnMessage ? "justify-end pr-1" : "justify-start pl-[3.75rem]"}`}>
                       <time dateTime={message.created_at} className="block text-[10px] leading-4 text-muted-foreground">
