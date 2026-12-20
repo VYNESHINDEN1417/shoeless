@@ -805,22 +805,41 @@ export function ShoeMessageApp() {
   }
 
   function startReplySwipe(messageId: string, isOwnMessage: boolean, event: React.PointerEvent<HTMLDivElement>) {
-    if (!event.isPrimary || (event.pointerType === "mouse" && event.button !== 0)) return;
-    // Do not capture on pointer-down: that can interfere with the browser's
-    // touch gesture arbitration before we know this is a horizontal reply swipe.
+    // Touch input is handled by the dedicated touch handlers below. Keeping
+    // pointer handling for mouse avoids competing touch/pointer event streams.
+    if (event.pointerType === "touch" || !event.isPrimary || (event.pointerType === "mouse" && event.button !== 0)) return;
     replySwipeRef.current = { messageId, startX: event.clientX, startY: event.clientY, active: false, offset: 0 };
   }
   function moveReplySwipe(messageId: string, isOwnMessage: boolean, event: React.PointerEvent<HTMLDivElement>) {
+    if (event.pointerType === "touch") return;
     const gesture = replySwipeRef.current;
     if (!gesture || gesture.messageId !== messageId) return;
     const dx = event.clientX - gesture.startX;
     const dy = event.clientY - gesture.startY;
     if (!gesture.active && Math.abs(dx) > 10 && Math.abs(dx) > Math.abs(dy) * 1.15) {
       gesture.active = true;
-      // Capture only after horizontal intent is established. This keeps
-      // vertical scrolling native while ensuring the rest of a reply swipe
-      // remains attached to the message even if the finger leaves its bounds.
       try { event.currentTarget.setPointerCapture(event.pointerId); } catch { /* pointer may already be released */ }
+      endMessageLongPress();
+    }
+    if (gesture.active) {
+      event.preventDefault();
+      gesture.offset = Math.max(-104, Math.min(104, dx));
+      setReplySwipe({ messageId, offset: gesture.offset });
+    }
+  }
+  function startReplyTouch(messageId: string, event: React.TouchEvent<HTMLDivElement>) {
+    const touch = event.touches[0];
+    if (!touch) return;
+    replySwipeRef.current = { messageId, startX: touch.clientX, startY: touch.clientY, active: false, offset: 0 };
+  }
+  function moveReplyTouch(messageId: string, event: React.TouchEvent<HTMLDivElement>) {
+    const gesture = replySwipeRef.current;
+    const touch = event.touches[0];
+    if (!gesture || gesture.messageId !== messageId || !touch) return;
+    const dx = touch.clientX - gesture.startX;
+    const dy = touch.clientY - gesture.startY;
+    if (!gesture.active && Math.abs(dx) > 10 && Math.abs(dx) > Math.abs(dy) * 1.15) {
+      gesture.active = true;
       endMessageLongPress();
     }
     if (gesture.active) {
@@ -1507,13 +1526,17 @@ export function ShoeMessageApp() {
                       </p>
                     ) : null}
                     <div
-                      style={{ transform: `translateX(${replySwipe?.messageId === message.id ? replySwipe.offset : 0}px) scale(${replySwipe?.messageId === message.id && Math.abs(replySwipe.offset) > 8 ? 1 - Math.abs(replySwipe.offset) / 1800 : 1})`, transition: replySwipe?.messageId === message.id ? "none" : "transform 180ms cubic-bezier(.2,.8,.2,1)" }}
+                      style={{ touchAction: "pan-y", transform: `translateX(${replySwipe?.messageId === message.id ? replySwipe.offset : 0}px) scale(${replySwipe?.messageId === message.id && Math.abs(replySwipe.offset) > 8 ? 1 - Math.abs(replySwipe.offset) / 1800 : 1})`, transition: replySwipe?.messageId === message.id ? "none" : "transform 180ms cubic-bezier(.2,.8,.2,1)" }}
                       className={`relative touch-pan-y rounded-3xl px-3 py-2.5 ${isOwnMessage ? `${bubbleTailClass} bg-blue-600 text-white` : `${continuesSequence ? continuesIntoNext ? "rounded-tl-md rounded-bl-md" : "rounded-tl-md" : "rounded-bl-md"} bg-slate-100 text-slate-800 dark:bg-slate-200 dark:text-slate-900`}`}
                       onPointerDown={(event) => { startReplySwipe(message.id, isOwnMessage, event); startMessageLongPress(message.id, event); }}
                       onPointerMove={(event) => moveReplySwipe(message.id, isOwnMessage, event)}
                       onPointerUp={() => endReplySwipe(message.id)}
                       onPointerLeave={() => { if (!replySwipeRef.current?.active) endMessageLongPress(); }}
                       onPointerCancel={() => endReplySwipe(message.id)}
+                      onTouchStart={(event) => startReplyTouch(message.id, event)}
+                      onTouchMove={(event) => moveReplyTouch(message.id, event)}
+                      onTouchEnd={() => endReplySwipe(message.id)}
+                      onTouchCancel={() => endReplySwipe(message.id)}
                       onContextMenu={(event) => { event.preventDefault(); setOpenDeletePanelMessageId(message.id); }}
                       onClick={() => handleMessageTap(message.id)}
                     >
