@@ -804,12 +804,12 @@ export function ShoeMessageApp() {
     }
   }
 
-  function startReplySwipe(messageId: string, event: React.PointerEvent<HTMLDivElement>) {
+  function startReplySwipe(messageId: string, isOwnMessage: boolean, event: React.PointerEvent<HTMLDivElement>) {
     if (event.pointerType === "mouse" && event.button !== 0) return;
     replySwipeRef.current = { messageId, startX: event.clientX, startY: event.clientY, active: false, offset: 0 };
     event.currentTarget.setPointerCapture?.(event.pointerId);
   }
-  function moveReplySwipe(messageId: string, event: React.PointerEvent<HTMLDivElement>) {
+  function moveReplySwipe(messageId: string, isOwnMessage: boolean, event: React.PointerEvent<HTMLDivElement>) {
     const gesture = replySwipeRef.current;
     if (!gesture || gesture.messageId !== messageId) return;
     const dx = event.clientX - gesture.startX;
@@ -820,13 +820,15 @@ export function ShoeMessageApp() {
     }
     if (gesture.active) {
       event.preventDefault();
-      gesture.offset = Math.max(-88, Math.min(0, dx));
+      gesture.offset = isOwnMessage
+        ? Math.max(-88, Math.min(0, dx))
+        : Math.min(88, Math.max(0, dx));
       setReplySwipe({ messageId, offset: gesture.offset });
     }
   }
   function endReplySwipe(messageId: string) {
     const gesture = replySwipeRef.current;
-    if (gesture?.messageId === messageId && gesture.active && gesture.offset <= -58) {
+    if (gesture?.messageId === messageId && gesture.active && Math.abs(gesture.offset) >= 58) {
       setReplyTargetId(messageId);
       setOpenDeletePanelMessageId(null);
       setExpandedMessageTimeId(null);
@@ -1502,10 +1504,10 @@ export function ShoeMessageApp() {
                       </p>
                     ) : null}
                     <div
-                      style={{ transform: `translateX(${replySwipe?.messageId === message.id ? replySwipe.offset : 0}px) scale(${replySwipe?.messageId === message.id && replySwipe.offset < -8 ? 1 - Math.abs(replySwipe.offset) / 1800 : 1})`, transition: replySwipe?.messageId === message.id ? "none" : "transform 180ms cubic-bezier(.2,.8,.2,1)" }}
+                      style={{ transform: `translateX(${replySwipe?.messageId === message.id ? replySwipe.offset : 0}px) scale(${replySwipe?.messageId === message.id && Math.abs(replySwipe.offset) > 8 ? 1 - Math.abs(replySwipe.offset) / 1800 : 1})`, transition: replySwipe?.messageId === message.id ? "none" : "transform 180ms cubic-bezier(.2,.8,.2,1)" }}
                       className={`relative touch-pan-y rounded-3xl px-3 py-2.5 ${isOwnMessage ? `${bubbleTailClass} bg-blue-600 text-white` : `${continuesSequence ? continuesIntoNext ? "rounded-tl-md rounded-bl-md" : "rounded-tl-md" : "rounded-bl-md"} bg-slate-100 text-slate-800 dark:bg-slate-200 dark:text-slate-900`}`}
-                      onPointerDown={(event) => { startReplySwipe(message.id, event); startMessageLongPress(message.id, event); }}
-                      onPointerMove={(event) => moveReplySwipe(message.id, event)}
+                      onPointerDown={(event) => { startReplySwipe(message.id, isOwnMessage, event); startMessageLongPress(message.id, event); }}
+                      onPointerMove={(event) => moveReplySwipe(message.id, isOwnMessage, event)}
                       onPointerUp={() => endReplySwipe(message.id)}
                       onPointerLeave={() => { if (!replySwipeRef.current?.active) endMessageLongPress(); }}
                       onPointerCancel={() => endReplySwipe(message.id)}
