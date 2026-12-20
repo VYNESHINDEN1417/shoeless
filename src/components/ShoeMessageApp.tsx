@@ -1484,7 +1484,7 @@ export function ShoeMessageApp() {
                         <p className="whitespace-pre-wrap break-words text-sm">{displayedText}</p>
                       ) : null}
                       {messageReactions.length > 0 ? (
-                        <div className="absolute bottom-[2px] right-[-1px] z-20 flex translate-y-1/2 items-center gap-1">
+                        <div className="absolute bottom-[5px] right-[1px] z-20 flex translate-y-1/2 items-center gap-1">
                           <button
                             type="button"
                             aria-label={ownHeart ? "Remove heart reaction" : "Add heart reaction"}
