@@ -1370,7 +1370,7 @@ export function ShoeMessageApp() {
             role="log"
             aria-label="Conversation messages"
             aria-live="polite"
-            className={`flex min-h-0 flex-1 flex-col gap-0 overflow-y-auto overscroll-contain ${visibleMessages.length > 0 ? "border-y border-border py-5" : ""}`}
+            className={`flex min-h-0 flex-1 flex-col gap-0 overflow-y-auto overscroll-contain px-3 ${visibleMessages.length > 0 ? "border-y border-border py-5" : ""}`}
           >
             {loadingMessages && visibleMessages.length === 0 ? (
               <p className="m-auto text-sm text-muted-foreground">Loading conversation…</p>
@@ -1453,7 +1453,7 @@ export function ShoeMessageApp() {
                       </p>
                     ) : null}
                     <div
-                      className={`relative touch-manipulation rounded-3xl px-3 py-2.5 ${messageReactions.length > 0 ? "pr-6 pb-5" : ""} ${isOwnMessage ? `${bubbleTailClass} bg-blue-600 text-white` : "rounded-bl-md bg-slate-100 text-slate-800 dark:bg-slate-200 dark:text-slate-900"}`}
+                      className={`relative touch-manipulation rounded-3xl px-3 py-2.5 ${isOwnMessage ? `${bubbleTailClass} bg-blue-600 text-white` : "rounded-bl-md bg-slate-100 text-slate-800 dark:bg-slate-200 dark:text-slate-900"}`}
                       onPointerDown={(event) => startMessageLongPress(message.id, event)}
                       onPointerUp={endMessageLongPress}
                       onPointerLeave={endMessageLongPress}
