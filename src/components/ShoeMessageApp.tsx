@@ -1447,7 +1447,7 @@ export function ShoeMessageApp() {
               const displayedText = message.shoe_id !== null ? SHOE_MESSAGES.find((shoe) => shoe.shoeId === message.shoe_id)?.text ?? "Unknown shoe code" : parsedReply.body;
               const quotedMessage = parsedReply.replyToId ? visibleMessages.find((item) => item.id === parsedReply.replyToId) ?? null : null;
               const quotedBody = quotedMessage ? parseReplyContent(quotedMessage.content).body : "";
-              const isImageOnlyMessage = message.attachment_path !== null && message.content === "Image attachment";
+              const isImageOnlyMessage = message.attachment_path !== null && parsedReply.body === "Image attachment";
               const messageReactions = reactions.filter(
                 (reaction) => reaction.message_id === message.id && reaction.reaction === "heart",
               );
@@ -1580,6 +1580,7 @@ export function ShoeMessageApp() {
             <input ref={imageInputRef} type="file" accept="image/jpeg,image/png,image/webp" aria-label="Choose from gallery" className="sr-only" onChange={handleImageSelection} />
             <input ref={cameraInputRef} type="file" accept="image/*" capture="environment" aria-label="Take a photo" className="sr-only" onChange={handleImageSelection} />
             <input ref={fileInputRef} type="file" aria-label="Attach a file" className="sr-only" onChange={handleImageSelection} />
+            {replyTargetId ? (() => { const target = visibleMessages.find((item) => item.id === replyTargetId); if (!target) return null; const targetBody = parseReplyContent(target.content).body; const targetPreview = target.attachment_path ? (/\.(jpe?g|png|webp)$/i.test(target.attachment_path) ? "Photo" : "File attachment") : targetBody; return <div className="flex items-center gap-2 rounded-2xl border border-white/10 bg-slate-800/90 px-3 py-2 text-white/80"><div className="min-w-0 flex-1 border-l-[3px] border-[#a9bbff]/80 pl-2 opacity-75"><p className="text-[10px] font-semibold">{getMessageAccountId(target.sender_id) === activeAccount ? "You" : getMessageAccountId(target.sender_id)}</p><p className="truncate text-xs">{targetPreview}</p></div><button type="button" aria-label="Cancel reply" onClick={() => setReplyTargetId(null)} className="grid size-7 shrink-0 place-items-center rounded-full text-white/70 hover:bg-white/10"><X className="size-4" /></button></div>; })() : null}
             {selectedImage ? (
               <div className="grid grid-cols-[auto_minmax(0,1fr)_auto_auto] items-center gap-2 rounded-sm border border-border bg-card p-2">
                 {previewUrl && selectedImage.type.startsWith("image/") ? (
@@ -1625,8 +1626,7 @@ export function ShoeMessageApp() {
             {attachmentError ? (
               <div className="flex items-center justify-between gap-3 text-xs text-destructive">
                 <p role="alert">{attachmentError}</p>
-                {replyTargetId ? (() => { const target = visibleMessages.find((item) => item.id === replyTargetId); if (!target) return null; const targetBody = parseReplyContent(target.content).body; const targetPreview = target.attachment_path ? (/\.(jpe?g|png|webp)$/i.test(target.attachment_path) ? "Photo" : "File attachment") : targetBody; return <div className="flex items-center gap-2 rounded-2xl border border-white/10 bg-slate-800/90 px-3 py-2 text-white/80"><div className="min-w-0 flex-1 border-l-[3px] border-[#a9bbff]/80 pl-2 opacity-75"><p className="text-[10px] font-semibold">{getMessageAccountId(target.sender_id) === activeAccount ? "You" : getMessageAccountId(target.sender_id)}</p><p className="truncate text-xs">{targetPreview}</p></div><button type="button" aria-label="Cancel reply" onClick={() => setReplyTargetId(null)} className="grid size-7 shrink-0 place-items-center rounded-full text-white/70 hover:bg-white/10"><X className="size-4" /></button></div>; })() : null}
-            {selectedImage ? (
+                {selectedImage ? (
                   <Button
                     type="button"
                     variant="outline"
