@@ -70,6 +70,13 @@ function sortMessages(messages: ShoeMessageRow[]) {
 }
 
 const REACTION_EVENT_PREFIX = "__SHOESHOE_REACTION__:";
+const REPLY_EVENT_PREFIX = "__SHOESHOE_REPLY__:";
+function parseReplyContent(content: string) {
+  if (!content.startsWith(REPLY_EVENT_PREFIX)) return { replyToId: null as string | null, body: content };
+  try { const parsed = JSON.parse(content.slice(REPLY_EVENT_PREFIX.length)) as { replyToId?: string; body?: string }; if (typeof parsed.replyToId === "string" && typeof parsed.body === "string") return { replyToId: parsed.replyToId, body: parsed.body }; } catch { /* malformed metadata */ }
+  return { replyToId: null, body: content };
+}
+function encodeReplyContent(body: string, replyToId: string | null) { return replyToId ? `${REPLY_EVENT_PREFIX}${JSON.stringify({ replyToId, body })}` : body; }
 
 function parseReactionEvent(message: ShoeMessageRow) {
   if (message.shoe_id !== null || message.attachment_path !== null) return null;
@@ -447,6 +454,9 @@ export function ShoeMessageApp() {
   const [openDeletePanelMessageId, setOpenDeletePanelMessageId] = useState<string | null>(null);
   const reactionLocksRef = useRef<Set<string>>(new Set());
   const [reply, setReply] = useState("");
+  const [replyTargetId, setReplyTargetId] = useState<string | null>(null);
+  const replySwipeRef = useRef<{ messageId: string; startX: number; startY: number; active: boolean } | null>(null);
+  const [replySwipe, setReplySwipe] = useState<{ messageId: string; offset: number } | null>(null);
   const [selectedImage, setSelectedImage] = useState<File | null>(null);
   const [emojiPickerOpen, setEmojiPickerOpen] = useState(false);
   const [isRecording, setIsRecording] = useState(false);
@@ -710,13 +720,13 @@ export function ShoeMessageApp() {
     previousScreenRef.current = screen;
   }, [messages, screen]);
 
-  async function insertMessage(content: string, shoeId: number | null, attachmentPath: string | null = null) {
+  async function insertMessage(content: string, shoeId: number | null, attachmentPath: string | null = null, replyToId: string | null = null) {
     if (!senderId) return false;
 
     try {
       const { data, error } = await supabase
         .from("shoe_messages")
-        .insert({ content, shoe_id: shoeId, sender_id: senderId, attachment_path: attachmentPath, conversation_id: activeConversationId })
+        .insert({ content: encodeReplyContent(content, replyToId), shoe_id: shoeId, sender_id: senderId, attachment_path: attachmentPath, conversation_id: activeConversationId })
         .select("id, content, shoe_id, sender_id, created_at, attachment_path, attachment_expires_at, conversation_id")
         .single();
 
@@ -792,6 +802,23 @@ export function ShoeMessageApp() {
     } finally {
       reactionLocksRef.current.delete(messageId);
     }
+  }
+
+  function startReplySwipe(messageId: string, event: React.PointerEvent<HTMLDivElement>) {
+    if (event.pointerType === "mouse" && event.button !== 0) return;
+    replySwipeRef.current = { messageId, startX: event.clientX, startY: event.clientY, active: false };
+    event.currentTarget.setPointerCapture?.(event.pointerId);
+  }
+  function moveReplySwipe(messageId: string, event: React.PointerEvent<HTMLDivElement>) {
+    const gesture = replySwipeRef.current; if (!gesture || gesture.messageId !== messageId) return;
+    const dx = event.clientX - gesture.startX, dy = event.clientY - gesture.startY;
+    if (!gesture.active && Math.abs(dx) > 8 && Math.abs(dx) > Math.abs(dy) * 1.2) { gesture.active = true; endMessageLongPress(); }
+    if (gesture.active) { event.preventDefault(); setReplySwipe({ messageId, offset: Math.max(-88, Math.min(0, dx)) }); }
+  }
+  function endReplySwipe(messageId: string) {
+    const gesture = replySwipeRef.current;
+    if (gesture?.messageId === messageId && gesture.active && (replySwipe?.offset ?? 0) <= -58) { setReplyTargetId(messageId); setOpenDeletePanelMessageId(null); setExpandedMessageTimeId(null); }
+    replySwipeRef.current = null; setReplySwipe(null); endMessageLongPress();
   }
 
   function startMessageLongPress(messageId: string, event: React.PointerEvent<HTMLDivElement>) {
@@ -1034,11 +1061,12 @@ export function ShoeMessageApp() {
     }
 
     const fallbackContent = selectedImage?.type.startsWith("audio/") ? "Audio message" : selectedImage?.type.startsWith("image/") ? "Image attachment" : "File attachment";
-    const sent = await insertMessage(content || fallbackContent, null, attachmentPath);
+    const sent = await insertMessage(content || fallbackContent, null, attachmentPath, replyTargetId);
     setIsSending(false);
 
     if (sent) {
       setReply("");
+      setReplyTargetId(null);
       setSelectedImage(null);
       setUploadedImagePath(null);
       setAttachmentError("");
@@ -1415,10 +1443,10 @@ export function ShoeMessageApp() {
                 ? continuesIntoNext ? "rounded-tr-md rounded-br-md" : "rounded-tr-md"
                 : continuesIntoNext ? "rounded-br-md" : "rounded-br-md";
               const showReceivedAvatar = !isOwnMessage && !continuesSequence;
-              const displayedText =
-                message.shoe_id !== null
-                  ? SHOE_MESSAGES.find((shoe) => shoe.shoeId === message.shoe_id)?.text ?? "Unknown shoe code"
-                  : message.content;
+              const parsedReply = parseReplyContent(message.content);
+              const displayedText = message.shoe_id !== null ? SHOE_MESSAGES.find((shoe) => shoe.shoeId === message.shoe_id)?.text ?? "Unknown shoe code" : parsedReply.body;
+              const quotedMessage = parsedReply.replyToId ? visibleMessages.find((item) => item.id === parsedReply.replyToId) ?? null : null;
+              const quotedBody = quotedMessage ? parseReplyContent(quotedMessage.content).body : "";
               const isImageOnlyMessage = message.attachment_path !== null && message.content === "Image attachment";
               const messageReactions = reactions.filter(
                 (reaction) => reaction.message_id === message.id && reaction.reaction === "heart",
@@ -1459,17 +1487,20 @@ export function ShoeMessageApp() {
                       </p>
                     ) : null}
                     <div
-                      className={`relative touch-manipulation rounded-3xl px-3 py-2.5 ${isOwnMessage ? `${bubbleTailClass} bg-blue-600 text-white` : `${continuesSequence ? continuesIntoNext ? "rounded-tl-md rounded-bl-md" : "rounded-tl-md" : "rounded-bl-md"} bg-slate-100 text-slate-800 dark:bg-slate-200 dark:text-slate-900`}`}
-                      onPointerDown={(event) => startMessageLongPress(message.id, event)}
-                      onPointerUp={endMessageLongPress}
-                      onPointerLeave={endMessageLongPress}
-                      onPointerCancel={endMessageLongPress}
+                      style={{ transform: `translateX(${replySwipe?.messageId === message.id ? replySwipe.offset : 0}px) scale(${replySwipe?.messageId === message.id && replySwipe.offset < -8 ? 1 - Math.abs(replySwipe.offset) / 1800 : 1})`, transition: replySwipe?.messageId === message.id ? "none" : "transform 180ms cubic-bezier(.2,.8,.2,1)" }}
+                      className={`relative touch-pan-y rounded-3xl px-3 py-2.5 ${isOwnMessage ? `${bubbleTailClass} bg-blue-600 text-white` : `${continuesSequence ? continuesIntoNext ? "rounded-tl-md rounded-bl-md" : "rounded-tl-md" : "rounded-bl-md"} bg-slate-100 text-slate-800 dark:bg-slate-200 dark:text-slate-900`}`}
+                      onPointerDown={(event) => { startReplySwipe(message.id, event); startMessageLongPress(message.id, event); }}
+                      onPointerMove={(event) => moveReplySwipe(message.id, event)}
+                      onPointerUp={() => endReplySwipe(message.id)}
+                      onPointerLeave={() => { if (!replySwipeRef.current?.active) endMessageLongPress(); }}
+                      onPointerCancel={() => endReplySwipe(message.id)}
                       onContextMenu={(event) => { event.preventDefault(); setOpenDeletePanelMessageId(message.id); }}
                       onClick={() => handleMessageTap(message.id)}
                     >
                       {openDeletePanelMessageId === message.id ? (
                         <MessageDeletePanel onDelete={() => deleteMessage(message)} onClose={() => setOpenDeletePanelMessageId(null)} />
                       ) : null}
+                      {quotedMessage ? <div className="mb-2 max-w-full rounded-2xl border-l-[3px] border-current/60 bg-black/10 px-3 py-2 text-left opacity-75"><p className="text-[10px] font-semibold opacity-90">{getMessageAccountId(quotedMessage.sender_id) === activeAccount ? "You" : getMessageAccountId(quotedMessage.sender_id)}</p><p className="line-clamp-2 break-words text-xs opacity-90">{quotedMessage.attachment_path ? (/\.(jpe?g|png|webp)$/i.test(quotedMessage.attachment_path) ? "Photo" : "File attachment") : quotedBody}</p></div> : null}
                       {message.attachment_path ? (
                         <>
                           {/\.(jpe?g|png|webp)$/i.test(message.attachment_path)
@@ -1594,7 +1625,8 @@ export function ShoeMessageApp() {
             {attachmentError ? (
               <div className="flex items-center justify-between gap-3 text-xs text-destructive">
                 <p role="alert">{attachmentError}</p>
-                {selectedImage ? (
+                {replyTargetId ? (() => { const target = visibleMessages.find((item) => item.id === replyTargetId); if (!target) return null; const targetBody = parseReplyContent(target.content).body; const targetPreview = target.attachment_path ? (/\.(jpe?g|png|webp)$/i.test(target.attachment_path) ? "Photo" : "File attachment") : targetBody; return <div className="flex items-center gap-2 rounded-2xl border border-white/10 bg-slate-800/90 px-3 py-2 text-white/80"><div className="min-w-0 flex-1 border-l-[3px] border-[#a9bbff]/80 pl-2 opacity-75"><p className="text-[10px] font-semibold">{getMessageAccountId(target.sender_id) === activeAccount ? "You" : getMessageAccountId(target.sender_id)}</p><p className="truncate text-xs">{targetPreview}</p></div><button type="button" aria-label="Cancel reply" onClick={() => setReplyTargetId(null)} className="grid size-7 shrink-0 place-items-center rounded-full text-white/70 hover:bg-white/10"><X className="size-4" /></button></div>; })() : null}
+            {selectedImage ? (
                   <Button
                     type="button"
                     variant="outline"
