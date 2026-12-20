@@ -1370,7 +1370,7 @@ export function ShoeMessageApp() {
             role="log"
             aria-label="Conversation messages"
             aria-live="polite"
-            className={`flex min-h-0 flex-1 flex-col gap-0 overflow-y-auto overscroll-contain ${visibleMessages.length > 0 ? "border-y border-border py-5" : ""}`}
+            className={`flex min-h-0 flex-1 flex-col gap-0 overflow-y-auto overscroll-contain pr-3 ${visibleMessages.length > 0 ? "border-y border-border py-5" : ""}`}
           >
             {loadingMessages && visibleMessages.length === 0 ? (
               <p className="m-auto text-sm text-muted-foreground">Loading conversation…</p>
@@ -1432,7 +1432,7 @@ export function ShoeMessageApp() {
                     </div>
                   ) : null}
                   <article
-                  className={`flex items-end gap-3 ${isOwnMessage ? "justify-end" : ""}`}
+                  className={`flex items-end gap-3 ${isOwnMessage ? " -mr-3 justify-end" : ""}`}
                 >
                   {showReceivedAvatar ? (
                     <img
