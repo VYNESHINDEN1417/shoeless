@@ -497,7 +497,8 @@ export function ShoeMessageApp() {
 
     setLoginTapProgress(null);
     setRevealedLoginShoeId(shoeId);
-    setSentLoginShoeId(shoeId);    if (loginStrokeTimerRef.current !== null) window.clearTimeout(loginStrokeTimerRef.current);
+    setSentLoginShoeId(shoeId);
+    if (loginStrokeTimerRef.current !== null) window.clearTimeout(loginStrokeTimerRef.current);
     loginStrokeTimerRef.current = window.setTimeout(() => {
       setSentLoginShoeId((current) => current === shoeId ? null : current);
       loginStrokeTimerRef.current = null;
@@ -996,7 +997,8 @@ export function ShoeMessageApp() {
     setEmojiPickerOpen(false);
   }
 
-  async function sendThumbsUp() {    if (!senderId || isSending) return;
+  async function sendThumbsUp() {
+    if (!senderId || isSending) return;
     setIsSending(true);
     const sent = await insertMessage("👍", null, null);
     setIsSending(false);
@@ -1495,7 +1497,8 @@ export function ShoeMessageApp() {
                         Seen {formatTime(partnerLastSeen)}
                       </p>
                     ) : null}
-                  </div>                  </article>
+                  </div>
+                  </article>
                   {expandedMessageTimeId === message.id ? (
                     <div className={`mt-1 flex ${isOwnMessage ? "justify-end pr-1" : "justify-start pl-[3.75rem]"}`}>
                       <time dateTime={message.created_at} className="block text-[10px] leading-4 text-muted-foreground">
