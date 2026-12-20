@@ -1453,7 +1453,7 @@ export function ShoeMessageApp() {
                       </p>
                     ) : null}
                     <div
-                      className={`relative touch-manipulation rounded-3xl px-3 py-2.5 ${isOwnMessage ? `${bubbleTailClass} bg-blue-600 text-white` : "rounded-bl-md bg-slate-100 text-slate-800 dark:bg-slate-200 dark:text-slate-900"}`}
+                      className={`relative touch-manipulation rounded-3xl px-3 py-2.5 ${messageReactions.length > 0 ? "pr-6 pb-5" : ""} ${isOwnMessage ? `${bubbleTailClass} bg-blue-600 text-white` : "rounded-bl-md bg-slate-100 text-slate-800 dark:bg-slate-200 dark:text-slate-900"}`}
                       onPointerDown={(event) => startMessageLongPress(message.id, event)}
                       onPointerUp={endMessageLongPress}
                       onPointerLeave={endMessageLongPress}
@@ -1485,7 +1485,7 @@ export function ShoeMessageApp() {
                             event.stopPropagation();
                             void toggleHeartReaction(message.id);
                           }}
-                          className={`absolute bottom-1 right-1 z-10 inline-flex size-[18px] items-center justify-center rounded-full border shadow-sm transition-colors ${ownHeart ? "border-rose-300 bg-rose-50 text-rose-600 dark:border-rose-900 dark:bg-rose-950/80 dark:text-rose-300" : "border-border bg-card text-muted-foreground"}`}
+                          className={`absolute -bottom-1 -right-1 z-10 inline-flex size-[18px] translate-x-1/4 translate-y-1/4 items-center justify-center rounded-full border shadow-sm transition-colors ${ownHeart ? "border-rose-300 bg-rose-50 text-rose-600 dark:border-rose-900 dark:bg-rose-950/80 dark:text-rose-300" : "border-border bg-card text-muted-foreground"}`}
                         >
                           <Heart aria-hidden="true" className="size-2.5" fill={ownHeart ? "currentColor" : "none"} />
                           {messageReactions.length > 1 ? <span className="ml-0.5 text-[9px] font-semibold">{messageReactions.length}</span> : null}
