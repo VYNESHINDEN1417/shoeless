@@ -1370,7 +1370,7 @@ export function ShoeMessageApp() {
             role="log"
             aria-label="Conversation messages"
             aria-live="polite"
-            className={`flex min-h-0 flex-1 flex-col gap-0 overflow-y-auto overscroll-contain pr-3 ${visibleMessages.length > 0 ? "border-y border-border py-5" : ""}`}
+            className={`flex min-h-0 flex-1 flex-col gap-0 overflow-y-auto overscroll-contain ${visibleMessages.length > 0 ? "border-y border-border py-5" : ""}`}
           >
             {loadingMessages && visibleMessages.length === 0 ? (
               <p className="m-auto text-sm text-muted-foreground">Loading conversation…</p>
@@ -1432,7 +1432,7 @@ export function ShoeMessageApp() {
                     </div>
                   ) : null}
                   <article
-                  className={`flex items-end gap-3 ${isOwnMessage ? " -mr-3 justify-end" : ""}`}
+                  className={`flex items-end gap-3 ${isOwnMessage ? "justify-end" : ""}`}
                 >
                   {showReceivedAvatar ? (
                     <img
@@ -1485,7 +1485,7 @@ export function ShoeMessageApp() {
                             event.stopPropagation();
                             void toggleHeartReaction(message.id);
                           }}
-                          className={`absolute -bottom-1 -right-1 z-10 inline-flex size-[18px] items-center justify-center rounded-full border shadow-sm transition-colors ${ownHeart ? "border-rose-300 bg-rose-50 text-rose-600 dark:border-rose-900 dark:bg-rose-950/80 dark:text-rose-300" : "border-border bg-card text-muted-foreground"}`}
+                          className={`absolute bottom-1 right-1 z-10 inline-flex size-[18px] items-center justify-center rounded-full border shadow-sm transition-colors ${ownHeart ? "border-rose-300 bg-rose-50 text-rose-600 dark:border-rose-900 dark:bg-rose-950/80 dark:text-rose-300" : "border-border bg-card text-muted-foreground"}`}
                         >
                           <Heart aria-hidden="true" className="size-2.5" fill={ownHeart ? "currentColor" : "none"} />
                           {messageReactions.length > 1 ? <span className="ml-0.5 text-[9px] font-semibold">{messageReactions.length}</span> : null}
