@@ -1333,7 +1333,7 @@ export function ShoeMessageApp() {
 
   return (
     <div
-      className="relative flex h-dvh flex-col overflow-hidden bg-cover bg-center bg-no-repeat text-foreground"
+      className="relative flex h-dvh flex-col bg-cover bg-center bg-no-repeat text-foreground"
       style={{ backgroundImage: "url(/80956773dc9a4189484608b8011aec7a.jpg)" }}
     >
       <div aria-hidden="true" className="pointer-events-none absolute inset-0 bg-background/55 backdrop-blur-[1px]" />
