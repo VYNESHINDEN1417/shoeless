@@ -144,6 +144,12 @@
   --sidebar-ring: oklch(0.68 0.06 165);
 }
 
+/* Keep the app at a fixed scale on touch devices while preserving normal scrolling. */
+html,
+body {
+  touch-action: pan-x pan-y;
+}
+
 @layer base {
   * {
     border-color: var(--color-border);
