@@ -1512,10 +1512,6 @@ export function ShoeMessageApp() {
                       onPointerUp={() => endReplySwipe(message.id)}
                       onPointerLeave={() => { if (!replySwipeRef.current?.active) endMessageLongPress(); }}
                       onPointerCancel={() => endReplySwipe(message.id)}
-                      onTouchStart={(event) => startReplyTouch(message.id, event)}
-                      onTouchMove={(event) => moveReplyTouch(message.id, event)}
-                      onTouchEnd={() => endReplySwipe(message.id)}
-                      onTouchCancel={() => endReplySwipe(message.id)}
                       onContextMenu={(event) => { event.preventDefault(); setOpenDeletePanelMessageId(message.id); }}
                       onClick={() => handleMessageTap(message.id)}
                     >
