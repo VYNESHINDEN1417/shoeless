@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ClipboardEvent, type DragEvent, type FormEvent } from "react";
-import { ArrowLeft, Check, Footprints, Heart, Settings as Gear, LoaderCircle, Paperclip, Send, Trash2, X, Plus, Camera, Image as ImageIcon, Mic, Smile, ThumbsUp, Square } from "lucide-react";
+import { ArrowLeft, Check, Copy, Footprints, Heart, Settings as Gear, LoaderCircle, Paperclip, Send, Trash2, X, Plus, Camera, Image as ImageIcon, Mic, Smile, ThumbsUp, Square } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
@@ -22,7 +22,7 @@ const PROFILE_IMAGES: Record<string, string> = {
 };
 type ShoeMessageRow = Tables<"shoe_messages">;
 type ShoeConversationRow = Tables<"shoe_conversations">;
-type Screen = "login" | "catalogue" | "conversations" | "conversation";
+type Screen = "login" | "catalogue" | "conversations" | "conversation" | "share-access";
 
 const SENDER_STORAGE_KEY = "shoeshoe-sender-id";
 
@@ -447,6 +447,9 @@ export function ShoeMessageApp() {
   const [activeConversationId, setActiveConversationId] = useState("00000000-0000-4000-8000-000000000001");
   const [activeConversationTitle, setActiveConversationTitle] = useState("General");
   const [newConversationTitle, setNewConversationTitle] = useState("");
+  const [sharedConversationLoading, setSharedConversationLoading] = useState(false);
+  const [sharedConversationError, setSharedConversationError] = useState("");
+  const [shareLinkCopied, setShareLinkCopied] = useState(false);
   const messageTapRef = useRef<{ messageId: string; time: number } | null>(null);
   const messageTapTimerRef = useRef<number | null>(null);
   const messageLongPressTimerRef = useRef<number | null>(null);
@@ -496,6 +499,34 @@ export function ShoeMessageApp() {
 
   useEffect(() => {
     setSenderId(getSenderId("042521"));
+  }, []);
+
+  // A conversation UUID is the bearer link: it is random, non-sequential, and already
+  // identifies the existing conversation row, so no message history is migrated.
+  useEffect(() => {
+    const match = window.location.pathname.match(/^\\/c\\/([0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12})\\/?$/i);
+    if (!match) return;
+    const conversationId = match[1];
+    let active = true;
+    setActiveConversationId(conversationId);
+    setScreen("share-access");
+    setSharedConversationLoading(true);
+    setSharedConversationError("");
+    void supabase
+      .from("shoe_conversations")
+      .select("id, title, created_at, created_by")
+      .eq("id", conversationId)
+      .maybeSingle()
+      .then(({ data, error }) => {
+        if (!active) return;
+        if (error || !data) {
+          setSharedConversationError("This conversation link is invalid or no longer available.");
+        } else {
+          setActiveConversationTitle(data.title);
+        }
+        setSharedConversationLoading(false);
+      });
+    return () => { active = false; };
   }, []);
 
   useEffect(() => () => {
@@ -944,6 +975,26 @@ export function ShoeMessageApp() {
     if (next.reveal) setScreen("conversations");
   }
 
+  function enterSharedConversation(accountId: string) {
+    setActiveAccount(accountId);
+    setSenderId(getSenderId(accountId));
+    setLegacySenderId(getLegacySenderId(accountId));
+    setMessages([]);
+    setConversationError("");
+    setScreen("conversation");
+  }
+
+  async function copyConversationLink() {
+    const link = `${window.location.origin}/c/${activeConversationId}`;
+    try {
+      await navigator.clipboard.writeText(link);
+      setShareLinkCopied(true);
+      window.setTimeout(() => setShareLinkCopied(false), 1800);
+    } catch {
+      setConversationError("Could not copy the link. You can copy it from the browser address bar.");
+    }
+  }
+
   function openConversation(conversation: ShoeConversationRow) {
     setActiveConversationId(conversation.id);
     setActiveConversationTitle(conversation.title);
@@ -1111,6 +1162,28 @@ export function ShoeMessageApp() {
       ? message.id
       : lastSeenId;
   }, null);
+
+  if (screen === "share-access") {
+    return (
+      <main className="flex min-h-screen items-center justify-center bg-background px-5 py-10 text-foreground">
+        <section className="w-full max-w-sm space-y-5 rounded-sm border border-border bg-card p-6 shadow-sm sm:p-8">
+          <div>
+            <p className="text-[11px] font-medium uppercase tracking-[0.16em] text-muted-foreground">Shoeshoe / shared link</p>
+            <h1 className="mt-2 text-2xl font-medium"> {activeConversationTitle || "Conversation"} </h1>
+            <p className="mt-2 text-sm text-muted-foreground">This link opens the conversation directly. Choose which name to use when sending messages; this is not an account login.</p>
+          </div>
+          {sharedConversationLoading ? <p role="status" className="text-sm text-muted-foreground">Opening conversation…</p> : null}
+          {sharedConversationError ? <p role="alert" className="text-sm text-destructive">{sharedConversationError}</p> : null}
+          {!sharedConversationLoading && !sharedConversationError ? (
+            <div className="grid grid-cols-2 gap-3">
+              <Button type="button" onClick={() => enterSharedConversation("042521")}>Continue as MAMI</Button>
+              <Button type="button" variant="outline" onClick={() => enterSharedConversation("222222")}>Continue as DADI</Button>
+            </div>
+          ) : null}
+        </section>
+      </main>
+    );
+  }
 
   if (screen === "login") {
     return (
@@ -1700,6 +1773,11 @@ export function ShoeMessageApp() {
                 <span className="tabular-nums">{formatBytes(conversationSize.database_bytes)} · {formatBytes(conversationSize.attachment_bytes)}</span>
               </div>
             ) : null}
+            <Button type="button" variant="outline" className="w-full" onClick={() => void copyConversationLink()}>
+              <Copy aria-hidden="true" className="mr-2 size-4" />
+              {shareLinkCopied ? "Link copied" : "Copy private conversation link"}
+            </Button>
+            <p className="text-xs text-muted-foreground">Anyone with this link can open this conversation. Keep it private if you do not want others reading or sending messages here.</p>
             <p className="text-xs text-muted-foreground">Measures the shoe_messages table allocation (including indexes and TOAST) plus the stored bytes of images actually attached to conversation messages. Unreferenced bucket files and shared Supabase overhead are excluded.</p>
           </div>
         </DialogContent>
