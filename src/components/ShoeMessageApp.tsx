@@ -504,7 +504,7 @@ export function ShoeMessageApp() {
   // A conversation UUID is the bearer link: it is random, non-sequential, and already
   // identifies the existing conversation row, so no message history is migrated.
   useEffect(() => {
-    const match = window.location.pathname.match(/^\\/c\\/([0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12})\\/?$/i);
+    const match = window.location.pathname.match(/^\/c\/([0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12})\/?$/i);
     if (!match) return;
     const conversationId = match[1];
     let active = true;
