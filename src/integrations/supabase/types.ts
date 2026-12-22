@@ -10,14 +10,65 @@ export type Database = {
   // Allows to automatically instantiate createClient with right options
   // instead of createClient<Database, { PostgrestVersion: 'XX' }>(URL, KEY)
   __InternalSupabase: {
-    PostgrestVersion: "17.1"
+    PostgrestVersion: "17.2"
   }
   public: {
     Tables: {
+      shoe_conversation_shares: {
+        Row: {
+          conversation_id: string
+          created_at: string
+          token_hash: string
+        }
+        ComputedFields: never
+        Insert: {
+          conversation_id: string
+          created_at?: string
+          token_hash: string
+        }
+        Update: {
+          conversation_id?: string
+          created_at?: string
+          token_hash?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "shoe_conversation_shares_conversation_id_fkey"
+            columns: ["conversation_id"]
+            isOneToOne: false
+            referencedRelation: "shoe_conversations"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      shoe_conversations: {
+        Row: {
+          created_at: string
+          created_by: string
+          id: string
+          title: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          created_by?: string
+          id?: string
+          title: string
+        }
+        Update: {
+          created_at?: string
+          created_by?: string
+          id?: string
+          title?: string
+        }
+        Relationships: []
+      }
       shoe_messages: {
         Row: {
+          attachment_expires_at: string | null
           attachment_path: string | null
           content: string
+          conversation_id: string
           created_at: string
           id: string
           sender_id: string
@@ -25,20 +76,48 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          attachment_expires_at?: string | null
           attachment_path?: string | null
           content: string
+          conversation_id?: string
           created_at?: string
           id?: string
           sender_id: string
           shoe_id?: number | null
         }
         Update: {
+          attachment_expires_at?: string | null
           attachment_path?: string | null
           content?: string
+          conversation_id?: string
           created_at?: string
           id?: string
           sender_id?: string
           shoe_id?: number | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "shoe_messages_conversation_id_fkey"
+            columns: ["conversation_id"]
+            isOneToOne: false
+            referencedRelation: "shoe_conversations"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      shoe_presence: {
+        Row: {
+          account_id: string
+          last_seen: string
+        }
+        ComputedFields: never
+        Insert: {
+          account_id: string
+          last_seen?: string
+        }
+        Update: {
+          account_id?: string
+          last_seen?: string
         }
         Relationships: []
       }
@@ -47,7 +126,23 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
-      [_ in never]: never
+      create_shoe_conversation_share: {
+        Args: { p_conversation_id: string }
+        Returns: string
+      }
+      get_shoe_conversation_size: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          attachment_bytes: number
+          database_bytes: number
+          total_bytes: number
+        }[]
+      }
+      resolve_shoe_conversation_share: {
+        Args: { p_token: string }
+        Returns: string
+      }
+      verify_shoe_cron_secret: { Args: { candidate: string }; Returns: boolean }
     }
     Enums: {
       [_ in never]: never
