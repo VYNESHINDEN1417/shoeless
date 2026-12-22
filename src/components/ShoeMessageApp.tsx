@@ -502,31 +502,46 @@ export function ShoeMessageApp() {
     setSenderId(getSenderId("042521"));
   }, []);
 
-  // A conversation UUID is the bearer link: it is random, non-sequential, and already
-  // identifies the existing conversation row, so no message history is migrated.
+  // Opaque links resolve to the original conversation ID; older UUID links remain compatible.
   useEffect(() => {
-    const match = window.location.pathname.match(/^\/c\/([0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12})\/?$/i);
+    const match = window.location.pathname.match(/^\/c\/([0-9a-f]{96}|[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12})\/?$/i);
     if (!match) return;
-    const conversationId = match[1];
+    const linkValue = match[1];
     let active = true;
-    setActiveConversationId(conversationId);
     setScreen("share-access");
     setSharedConversationLoading(true);
     setSharedConversationError("");
-    void supabase
-      .from("shoe_conversations")
-      .select("id, title, created_at, created_by")
-      .eq("id", conversationId)
-      .maybeSingle()
-      .then(({ data, error }) => {
+
+    void (async () => {
+      let conversationId = linkValue;
+      if (/^[0-9a-f]{96}$/i.test(linkValue)) {
+        const { data, error } = await supabase.rpc("resolve_shoe_conversation_share", {
+          p_token: linkValue,
+        });
         if (!active) return;
         if (error || !data) {
           setSharedConversationError("This conversation link is invalid or no longer available.");
-        } else {
-          setActiveConversationTitle(data.title);
+          setSharedConversationLoading(false);
+          return;
         }
-        setSharedConversationLoading(false);
-      });
+        conversationId = data;
+      }
+
+      setActiveConversationId(conversationId);
+      const { data, error } = await supabase
+        .from("shoe_conversations")
+        .select("id, title, created_at, created_by")
+        .eq("id", conversationId)
+        .maybeSingle();
+      if (!active) return;
+      if (error || !data) {
+        setSharedConversationError("This conversation link is invalid or no longer available.");
+      } else {
+        setActiveConversationTitle(data.title);
+      }
+      setSharedConversationLoading(false);
+    })();
+
     return () => { active = false; };
   }, []);
 
@@ -986,20 +1001,22 @@ export function ShoeMessageApp() {
   }
 
   async function copyConversationLink() {
-    // The legacy General thread uses a fixed historical UUID, not a secret random ID.
-    // Never present that predictable identifier as a private bearer link.
-    if (activeConversationId === "00000000-0000-4000-8000-000000000001") {
-      setShareLinkError("General uses a legacy fixed ID. Create a new conversation to get a hard-to-guess link; your existing General messages will stay untouched.");
+    setShareLinkError("");
+    setShareLinkCopied(false);
+    const { data: token, error } = await supabase.rpc("create_shoe_conversation_share", {
+      p_conversation_id: activeConversationId,
+    });
+    if (error || !token) {
+      setShareLinkError("Could not create a private conversation link. Please try again.");
       return;
     }
-    setShareLinkError("");
-    const link = `${window.location.origin}/c/${activeConversationId}`;
+    const link = `${window.location.origin}/c/${token}`;
     try {
       await navigator.clipboard.writeText(link);
       setShareLinkCopied(true);
       window.setTimeout(() => setShareLinkCopied(false), 1800);
     } catch {
-      setConversationError("Could not copy the link. You can copy it from the browser address bar.");
+      setShareLinkError("The private link was created, but copying failed. Please copy it from the address bar after opening it.");
     }
   }
 
