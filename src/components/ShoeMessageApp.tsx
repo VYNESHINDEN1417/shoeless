@@ -450,6 +450,7 @@ export function ShoeMessageApp() {
   const [sharedConversationLoading, setSharedConversationLoading] = useState(false);
   const [sharedConversationError, setSharedConversationError] = useState("");
   const [shareLinkCopied, setShareLinkCopied] = useState(false);
+  const [shareLinkError, setShareLinkError] = useState("");
   const messageTapRef = useRef<{ messageId: string; time: number } | null>(null);
   const messageTapTimerRef = useRef<number | null>(null);
   const messageLongPressTimerRef = useRef<number | null>(null);
@@ -985,6 +986,13 @@ export function ShoeMessageApp() {
   }
 
   async function copyConversationLink() {
+    // The legacy General thread uses a fixed historical UUID, not a secret random ID.
+    // Never present that predictable identifier as a private bearer link.
+    if (activeConversationId === "00000000-0000-4000-8000-000000000001") {
+      setShareLinkError("General uses a legacy fixed ID. Create a new conversation to get a hard-to-guess link; your existing General messages will stay untouched.");
+      return;
+    }
+    setShareLinkError("");
     const link = `${window.location.origin}/c/${activeConversationId}`;
     try {
       await navigator.clipboard.writeText(link);
@@ -1777,6 +1785,7 @@ export function ShoeMessageApp() {
               <Copy aria-hidden="true" className="mr-2 size-4" />
               {shareLinkCopied ? "Link copied" : "Copy private conversation link"}
             </Button>
+            {shareLinkError ? <p role="alert" className="text-xs text-destructive">{shareLinkError}</p> : null}
             <p className="text-xs text-muted-foreground">Anyone with this link can open this conversation. Keep it private if you do not want others reading or sending messages here.</p>
             <p className="text-xs text-muted-foreground">Measures the shoe_messages table allocation (including indexes and TOAST) plus the stored bytes of images actually attached to conversation messages. Unreferenced bucket files and shared Supabase overhead are excluded.</p>
           </div>
