@@ -538,6 +538,15 @@ export function ShoeMessageApp() {
         setSharedConversationError("This conversation link is invalid or no longer available.");
       } else {
         setActiveConversationTitle(data.title);
+        const requestedAccount = new URLSearchParams(window.location.search).get("as");
+        if (requestedAccount === "042521" || requestedAccount === "222222") {
+          setActiveAccount(requestedAccount);
+          setSenderId(getSenderId(requestedAccount));
+          setLegacySenderId(getLegacySenderId(requestedAccount));
+          setMessages([]);
+          setConversationError("");
+          setScreen("conversation");
+        }
       }
       setSharedConversationLoading(false);
     })();
@@ -1000,23 +1009,23 @@ export function ShoeMessageApp() {
     setScreen("conversation");
   }
 
-  async function copyConversationLink() {
+  async function copyConversationLink(accountId: "042521" | "222222") {
     setShareLinkError("");
     setShareLinkCopied(false);
     const { data: token, error } = await supabase.rpc("create_shoe_conversation_share", {
-      p_conversation_id: activeConversationId,
+      p_conversation_id: "bb25b79f-53ec-4718-9e41-add8ab3d7b26",
     });
     if (error || !token) {
       setShareLinkError("Could not create a private conversation link. Please try again.");
       return;
     }
-    const link = `${window.location.origin}/c/${token}`;
+    const link = `${window.location.origin}/c/${token}?as=${accountId}`;
     try {
       await navigator.clipboard.writeText(link);
       setShareLinkCopied(true);
       window.setTimeout(() => setShareLinkCopied(false), 1800);
     } catch {
-      setShareLinkError("The private link was created, but copying failed. Please copy it from the address bar after opening it.");
+      setShareLinkError("The private link was created, but copying failed. Please try again.");
     }
   }
 
@@ -1798,10 +1807,24 @@ export function ShoeMessageApp() {
                 <span className="tabular-nums">{formatBytes(conversationSize.database_bytes)} · {formatBytes(conversationSize.attachment_bytes)}</span>
               </div>
             ) : null}
-            <Button type="button" variant="outline" className="w-full" onClick={() => void copyConversationLink()}>
-              <Copy aria-hidden="true" className="mr-2 size-4" />
-              {shareLinkCopied ? "Link copied" : "Copy private conversation link"}
-            </Button>
+            <div className="space-y-3 border-t border-border pt-3">
+              <div className="space-y-1">
+                <p className="font-medium">MAMI link</p>
+                <p className="text-xs text-muted-foreground">Opens this conversation automatically as MAMI.</p>
+                <Button type="button" variant="outline" className="w-full" onClick={() => void copyConversationLink("042521")}>
+                  <Copy aria-hidden="true" className="mr-2 size-4" />
+                  Copy MAMI link
+                </Button>
+              </div>
+              <div className="space-y-1">
+                <p className="font-medium">DADI link</p>
+                <p className="text-xs text-muted-foreground">Opens this conversation automatically as DADI.</p>
+                <Button type="button" variant="outline" className="w-full" onClick={() => void copyConversationLink("222222")}>
+                  <Copy aria-hidden="true" className="mr-2 size-4" />
+                  Copy DADI link
+                </Button>
+              </div>
+            </div>
             {shareLinkError ? <p role="alert" className="text-xs text-destructive">{shareLinkError}</p> : null}
             <p className="text-xs text-muted-foreground">Anyone with this link can open this conversation. Keep it private if you do not want others reading or sending messages here.</p>
             <p className="text-xs text-muted-foreground">Measures the shoe_messages table allocation (including indexes and TOAST) plus the stored bytes of images actually attached to conversation messages. Unreferenced bucket files and shared Supabase overhead are excluded.</p>
