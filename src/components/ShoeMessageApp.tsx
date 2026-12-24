@@ -98,30 +98,24 @@ function parseReactionEvent(message: ShoeMessageRow) {
 }
 
 function getActiveReactions(messages: ShoeMessageRow[]) {
-  // Each sender has one current choice per message, and each message displays
-  // only the reaction type chosen most recently by either participant.
+  // Sender IDs are device-local, so key by the participant's account identity.
+  // Each participant can hold exactly one reaction per message, independently.
   type ActiveReaction = { message_id: string; sender_id: string; reaction: "heart" | "laugh" | "like"; order: number };
   const active = new Map<string, ActiveReaction>();
   sortMessages(messages).forEach((message, order) => {
     const event = parseReactionEvent(message);
     if (!event) return;
     const reaction = event.action.replace(/^un/, "") as "heart" | "laugh" | "like";
-    const key = `${event.messageId}:${message.sender_id}`;
+    const accountId = getMessageAccountId(message.sender_id);
+    const key = `${event.messageId}:${accountId}`;
     if (event.action.startsWith("un")) {
       active.delete(key);
     } else {
-      active.set(key, { message_id: event.messageId, sender_id: message.sender_id, reaction, order });
+      active.set(key, { message_id: event.messageId, sender_id: accountId, reaction, order });
     }
   });
 
-  const latestTypeByMessage = new Map<string, ActiveReaction>();
-  for (const reaction of active.values()) {
-    const latest = latestTypeByMessage.get(reaction.message_id);
-    if (!latest || reaction.order > latest.order) latestTypeByMessage.set(reaction.message_id, reaction);
-  }
-  return Array.from(active.values())
-    .filter((reaction) => reaction.reaction === latestTypeByMessage.get(reaction.message_id)?.reaction)
-    .map(({ order: _order, ...reaction }) => reaction);
+  return Array.from(active.values()).map(({ order: _order, ...reaction }) => reaction);
 }
 
 function mergeMessages(existing: ShoeMessageRow[], incoming: ShoeMessageRow[]) {
@@ -911,7 +905,7 @@ export function ShoeMessageApp() {
     if (!senderId || reactionLocksRef.current.has(lockKey)) return;
     reactionLocksRef.current.add(lockKey);
     const currentReaction = getActiveReactions(messages).find(
-      (reaction) => reaction.message_id === messageId && reaction.sender_id === senderId,
+      (reaction) => reaction.message_id === messageId && reaction.sender_id === activeAccount,
     )?.reaction;
     // Tapping the active reaction removes it; choosing another replaces it.
     const action = currentReaction === reactionType ? `un${reactionType}` : reactionType;
@@ -1698,7 +1692,7 @@ export function ShoeMessageApp() {
               const quotedBody = quotedMessage ? parseReplyContent(quotedMessage.content).body : "";
               const isImageOnlyMessage = message.attachment_path !== null && parsedReply.body === "Image attachment";
               const messageReactions = reactions.filter((reaction) => reaction.message_id === message.id);
-              const ownHeart = messageReactions.some((reaction) => reaction.sender_id === senderId && reaction.reaction === "heart");
+              const ownHeart = messageReactions.some((reaction) => reaction.sender_id === activeAccount && reaction.reaction === "heart");
               const heartingAccounts = new Set(messageReactions.filter((reaction) => reaction.reaction === "heart").map((reaction) => getMessageAccountId(reaction.sender_id)));
               const isMutualHeart = heartingAccounts.size >= 2;
               return (
@@ -1770,7 +1764,7 @@ export function ShoeMessageApp() {
                           {(["heart", "laugh", "like"] as const).map((reactionType) => {
                             const matching = messageReactions.filter((reaction) => reaction.reaction === reactionType);
                             if (matching.length === 0) return null;
-                            const own = matching.some((reaction) => reaction.sender_id === senderId);
+                            const own = matching.some((reaction) => reaction.sender_id === activeAccount);
                             const icon = reactionType === "heart" ? <Heart aria-hidden="true" className="size-2.5" fill={own ? "currentColor" : "none"} /> : reactionType === "laugh" ? <span className="text-[11px] leading-none">😂</span> : <ThumbsUp aria-hidden="true" className="size-2.5" fill={own ? "currentColor" : "none"} />;
                             const tone = reactionType === "heart" ? "text-rose-600 border-rose-300 bg-rose-50 dark:border-rose-900 dark:bg-rose-950/80 dark:text-rose-300" : reactionType === "laugh" ? "text-amber-600 border-amber-300 bg-amber-50 dark:border-amber-900 dark:bg-amber-950/80 dark:text-amber-300" : "text-blue-600 border-blue-300 bg-blue-50 dark:border-blue-900 dark:bg-blue-950/80 dark:text-blue-300";
                             return <button key={reactionType} type="button" aria-label={`${own ? "Remove" : "Add"} ${reactionType} reaction`} onClick={(event) => { event.stopPropagation(); void toggleMessageReaction(message.id, reactionType); }} className={`inline-flex min-h-[20px] min-w-[20px] items-center justify-center rounded-full border px-1 shadow-sm transition-colors ${tone}`}>
