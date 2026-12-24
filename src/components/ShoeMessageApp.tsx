@@ -1775,35 +1775,37 @@ export function ShoeMessageApp() {
             <input ref={fileInputRef} type="file" aria-label="Attach a file" className="sr-only" onChange={handleImageSelection} />
             {replyTargetId ? (() => { const target = visibleMessages.find((item) => item.id === replyTargetId); if (!target) return null; const targetBody = parseReplyContent(target.content).body; const targetPreview = target.attachment_path ? (/\.(jpe?g|png|webp)$/i.test(target.attachment_path) ? "Photo" : "File attachment") : targetBody; return <div className="flex items-center gap-2 rounded-2xl border border-white/10 bg-slate-800/90 px-3 py-2 text-white/80"><div className="min-w-0 flex-1 border-l-[3px] border-[#a9bbff]/80 pl-2 opacity-75"><p className="text-[10px] font-semibold">{getMessageAccountId(target.sender_id) === activeAccount ? "You" : getMessageAccountId(target.sender_id)}</p><p className="truncate text-xs">{targetPreview}</p></div><button type="button" aria-label="Cancel reply" onClick={() => setReplyTargetId(null)} className="grid size-7 shrink-0 place-items-center rounded-full text-white/70 hover:bg-white/10"><X className="size-4" /></button></div>; })() : null}
             {selectedImage ? (
-              <div className="grid grid-cols-[auto_minmax(0,1fr)_auto_auto] items-center gap-2 rounded-sm border border-border bg-card p-2">
+              <div className="relative flex min-w-0 items-center gap-3 overflow-hidden rounded-full border border-white/10 bg-slate-800/95 py-2 pl-2.5 pr-2.5 text-white shadow-lg">
                 {previewUrl && selectedImage.type.startsWith("image/") ? (
                   <img
                     src={previewUrl}
                     alt="Selected image preview"
-                    width={64}
-                    height={64}
-                    className="size-16 rounded-sm object-cover"
+                    width={44}
+                    height={44}
+                    className="size-11 shrink-0 rounded-full object-cover ring-1 ring-white/15"
                   />
-                ) : null}
-                <div className="min-w-0">
-                  <p className="text-xs font-medium">{selectedImage.type.startsWith("audio/") ? "Audio ready to send" : selectedImage.type.startsWith("image/") ? "Image ready to send" : "File ready to send"}</p>
-                  <p className="truncate text-xs text-muted-foreground">{selectedImage.name}</p>
+                ) : (
+                  <div className="grid size-11 shrink-0 place-items-center rounded-full bg-white/10 text-[#a9bbff]">
+                    {selectedImage.type.startsWith("audio/") ? <Mic className="size-5" /> : <Paperclip className="size-5" />}
+                  </div>
+                )}
+                <div className="min-w-0 flex-1 py-0.5">
+                  <p className="text-xs font-semibold">{selectedImage.type.startsWith("audio/") ? "Audio ready to send" : selectedImage.type.startsWith("image/") ? "Image ready to send" : "File ready to send"}</p>
+                  <p className="truncate text-[11px] text-white/60">{selectedImage.name}</p>
                 </div>
                 <Button
                   type="button"
                   variant="ghost"
                   size="sm"
+                  className="h-8 rounded-full px-2 text-xs text-[#a9bbff] hover:bg-white/10 hover:text-white"
                   disabled={isSending}
                   onClick={() => imageInputRef.current?.click()}
                 >
                   Change
                 </Button>
-                <Button
+                <button
                   type="button"
-                  variant="ghost"
-                  size="icon"
-                  className="size-10"
-                  aria-label="Remove selected image"
+                  aria-label="Remove selected attachment"
                   disabled={isSending}
                   onClick={() => {
                     setSelectedImage(null);
@@ -1811,9 +1813,15 @@ export function ShoeMessageApp() {
                     setUploadedImagePath(null);
                     setAttachmentError("");
                   }}
+                  className="grid size-8 shrink-0 place-items-center rounded-full text-white/65 transition-colors hover:bg-white/10 hover:text-white disabled:opacity-40"
                 >
-                  <X aria-hidden="true" />
-                </Button>
+                  <X aria-hidden="true" className="size-4" />
+                </button>
+                {isSending ? (
+                  <div role="progressbar" aria-label="Uploading attachment" aria-valuetext="Upload in progress" className="absolute inset-x-4 bottom-0 h-1 overflow-hidden rounded-full bg-white/15">
+                    <div className="h-full w-2/5 rounded-full bg-[#a9bbff] animate-pulse" />
+                  </div>
+                ) : null}
               </div>
             ) : null}
             {attachmentError ? (
