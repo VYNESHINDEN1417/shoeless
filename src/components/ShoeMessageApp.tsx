@@ -159,6 +159,12 @@ function formatLastSeen(lastSeen: string | null) {
   return `Active ${elapsedDays} days ago`;
 }
 
+function isMessageOwnedByAccount(message: ShoeMessageRow, senderId: string, legacySenderId: string, accountId: string) {
+  // Exact device IDs cover legacy unprefixed messages; account-prefixed IDs
+  // cover messages sent from another device under the same participant.
+  return message.sender_id === senderId || Boolean(legacySenderId && message.sender_id === legacySenderId) || message.sender_id.startsWith(`${accountId}:`);
+}
+
 function getMessageAccountId(senderId: string) {
   // 042521 messages created before account prefixes were introduced use a bare UUID.
   if (senderId === "222222" || senderId.startsWith("222222:")) return "222222";
@@ -1048,7 +1054,7 @@ export function ShoeMessageApp() {
   }
 
   async function deleteMessage(message: ShoeMessageRow) {
-    const isOwnMessage = message.sender_id === senderId || message.sender_id === legacySenderId || getMessageAccountId(message.sender_id) === activeAccount;
+    const isOwnMessage = isMessageOwnedByAccount(message, senderId, legacySenderId, activeAccount);
     if (!isOwnMessage) throw new Error("You can only delete your own messages.");
     setConversationError("");
     await completeMessageDeletion(message.id, message.attachment_path);
@@ -1890,7 +1896,7 @@ export function ShoeMessageApp() {
               const nextMessageAccountId = nextMessage
                 ? getMessageAccountId(nextMessage.sender_id)
                 : null;
-              const isOwnMessage = message.sender_id === senderId || message.sender_id === legacySenderId || messageAccountId === activeAccount;
+              const isOwnMessage = isMessageOwnedByAccount(message, senderId, legacySenderId, activeAccount);
               // Sender UUIDs are device-local. Group by account identity, never device UUID.
               const sameSenderAsPrevious = previousMessageAccountId === messageAccountId;
               const elapsedSincePrevious = previousMessage
