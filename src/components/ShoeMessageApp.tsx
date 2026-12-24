@@ -521,6 +521,43 @@ function MessageDeletePanel({ position, isOwnMessage, showShareAction, canShareI
 
 export function ShoeMessageApp() {
   const [screen, setScreen] = useState<Screen>("login");
+
+  useEffect(() => {
+    if (screen !== "catalogue") return;
+
+    const html = document.documentElement;
+    const body = document.body;
+    const previous = {
+      htmlOverflow: html.style.overflow,
+      htmlHeight: html.style.height,
+      htmlOverscroll: html.style.overscrollBehavior,
+      bodyOverflow: body.style.overflow,
+      bodyHeight: body.style.height,
+      bodyOverscroll: body.style.overscrollBehavior,
+      bodyPosition: body.style.position,
+      bodyWidth: body.style.width,
+    };
+
+    html.style.overflow = "hidden";
+    html.style.height = "100%";
+    html.style.overscrollBehavior = "none";
+    body.style.overflow = "hidden";
+    body.style.height = "100%";
+    body.style.overscrollBehavior = "none";
+    body.style.position = "fixed";
+    body.style.width = "100%";
+
+    return () => {
+      html.style.overflow = previous.htmlOverflow;
+      html.style.height = previous.htmlHeight;
+      html.style.overscrollBehavior = previous.htmlOverscroll;
+      body.style.overflow = previous.bodyOverflow;
+      body.style.height = previous.bodyHeight;
+      body.style.overscrollBehavior = previous.bodyOverscroll;
+      body.style.position = previous.bodyPosition;
+      body.style.width = previous.bodyWidth;
+    };
+  }, [screen]);
   const [username, setUsername] = useState("");
   const [loginError, setLoginError] = useState("");
   const [loginStatus, setLoginStatus] = useState("");
@@ -1688,7 +1725,7 @@ export function ShoeMessageApp() {
 
   if (screen === "catalogue") {
     return (
-      <div className="h-dvh overflow-hidden bg-background text-foreground">
+      <div className="fixed inset-0 h-[100dvh] w-screen touch-none overflow-hidden overscroll-none bg-background text-foreground">
         <div className="mx-auto flex h-full max-w-7xl flex-col px-4 sm:px-7 lg:px-10">
           <header className="flex h-12 items-center justify-between border-b border-border">
             <div className="min-w-0"><span className="text-lg font-semibold lowercase tracking-normal">shoeshoe</span></div>
