@@ -405,7 +405,7 @@ function MessageDeletePanel({ above, onDelete, onClose }: { above: boolean; onDe
   const [deleting, setDeleting] = useState(false);
   const [deleteError, setDeleteError] = useState("");
   return (
-    <div role="dialog" aria-label="Message actions" onPointerDown={(event) => event.stopPropagation()} onClick={(event) => event.stopPropagation()} className="absolute right-2 top-2 z-30 flex items-center gap-2 rounded-md border border-border bg-background p-2 text-left shadow-xl">
+    <div role="dialog" aria-label="Message actions" onPointerDown={(event) => event.stopPropagation()} onClick={(event) => event.stopPropagation()} className={`absolute right-0 z-30 flex items-center gap-2 whitespace-nowrap rounded-md border border-border bg-background p-2 text-left shadow-xl ${above ? "bottom-full mb-2" : "top-full mt-2"}`}>
       <span className="px-1 text-xs text-muted-foreground">Message options</span>
       <button type="button" disabled={deleting} onClick={async (event) => {
         event.preventDefault(); event.stopPropagation();
