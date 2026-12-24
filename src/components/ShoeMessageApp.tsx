@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type ClipboardEvent, type DragEvent, type FormEvent } from "react";
+import { createPortal } from "react-dom";
 import { ArrowLeft, Check, Copy, Download, Footprints, Heart, Settings as Gear, LoaderCircle, Paperclip, Send, Trash2, X, Plus, Camera, Image as ImageIcon, Mic, Smile, ThumbsUp, Square, Pencil, RefreshCw } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
@@ -457,12 +458,12 @@ function MessageAttachmentFile({ path }: { path: string }) {
   return <div className="my-2 flex items-center gap-2 rounded-md border border-current/20 bg-background/10 p-2 text-left"><Paperclip className="size-4 shrink-0" /><span className="max-w-48 truncate text-xs">{fileName}</span>{url ? <a href={url} download={fileName} className="ml-auto text-xs font-semibold underline">Download</a> : <span className="ml-auto text-xs">Loading…</span>}</div>;
 }
 
-function MessageDeletePanel({ above, isOwnMessage, onReact, onCopy, onEdit, onDelete, onClose }: { above: boolean; isOwnMessage: boolean; onReact: (reaction: "heart" | "laugh" | "like") => void; onCopy: () => void; onEdit: () => void; onDelete: () => Promise<void>; onClose: () => void }) {
+function MessageDeletePanel({ position, isOwnMessage, onReact, onCopy, onEdit, onDelete, onClose }: { position: { left: number; top: number }; isOwnMessage: boolean; onReact: (reaction: "heart" | "laugh" | "like") => void; onCopy: () => void; onEdit: () => void; onDelete: () => Promise<void>; onClose: () => void }) {
   const [deleting, setDeleting] = useState(false);
   const [deleteError, setDeleteError] = useState("");
   const iconButton = "grid size-9 place-items-center rounded-full transition-colors disabled:pointer-events-none disabled:opacity-35";
   return (
-    <div role="toolbar" aria-label="Message actions" onPointerDown={(event) => event.stopPropagation()} onClick={(event) => event.stopPropagation()} className={`absolute left-1/2 z-40 flex -translate-x-1/2 items-center gap-1 rounded-full border border-border/80 bg-background/95 p-1.5 shadow-xl backdrop-blur-md ${above ? "bottom-full mb-3" : "top-full mt-3"}`}>
+    <div role="toolbar" aria-label="Message actions" onPointerDown={(event) => event.stopPropagation()} onClick={(event) => event.stopPropagation()} style={{ position: "fixed", left: position.left, top: position.top, maxWidth: "calc(100vw - 16px)" }} className="z-[100] flex w-max flex-nowrap items-center gap-1 rounded-full border border-border/80 bg-background/95 p-1.5 shadow-xl backdrop-blur-md">
       <button type="button" aria-label="Heart reaction" title="Heart" className={`${iconButton} text-rose-500 hover:bg-rose-500/10`} onClick={(event) => { event.preventDefault(); event.stopPropagation(); onReact("heart"); onClose(); }}><Heart className="size-[19px]" fill="currentColor" /></button>
       <button type="button" aria-label="Laugh reaction" title="Laugh" className={`${iconButton} text-amber-500 hover:bg-amber-500/10`} onClick={(event) => { event.preventDefault(); event.stopPropagation(); onReact("laugh"); onClose(); }}><span className="text-[19px] leading-none">😂</span></button>
       <button type="button" aria-label="Like reaction" title="Like" className={`${iconButton} text-blue-500 hover:bg-blue-500/10`} onClick={(event) => { event.preventDefault(); event.stopPropagation(); onReact("like"); onClose(); }}><ThumbsUp className="size-[19px]" fill="currentColor" /> </button>
@@ -531,7 +532,7 @@ export function ShoeMessageApp() {
   const suppressMessageClickRef = useRef(false);
   const [openDeletePanelMessageId, setOpenDeletePanelMessageId] = useState<string | null>(null);
   const [spotlightMessageId, setSpotlightMessageId] = useState<string | null>(null);
-  const [deletePanelAbove, setDeletePanelAbove] = useState(false);
+  const [deletePanelPosition, setDeletePanelPosition] = useState({ left: 8, top: 8 });
 
   useEffect(() => {
     if (openDeletePanelMessageId) {
@@ -1079,10 +1080,14 @@ export function ShoeMessageApp() {
 
   function openMessageDeletePanel(messageId: string, target: HTMLElement) {
     const messageRect = target.getBoundingClientRect();
-    const listRect = messagesRef.current?.getBoundingClientRect();
-    const availableBelow = (listRect?.bottom ?? window.innerHeight) - messageRect.bottom;
-    const availableAbove = messageRect.top - (listRect?.top ?? 0);
-    setDeletePanelAbove(availableBelow < 68 && availableAbove >= 68);
+    const panelWidth = Math.min(304, window.innerWidth - 16);
+    const panelHeight = 56;
+    const left = Math.max(8, Math.min(window.innerWidth - panelWidth - 8, messageRect.left + messageRect.width / 2 - panelWidth / 2));
+    const spaceBelow = window.innerHeight - messageRect.bottom;
+    const placeAbove = spaceBelow < panelHeight + 12 && messageRect.top >= panelHeight + 12;
+    const preferredTop = placeAbove ? messageRect.top - panelHeight - 8 : messageRect.bottom + 8;
+    const top = Math.max(8, Math.min(window.innerHeight - panelHeight - 8, preferredTop));
+    setDeletePanelPosition({ left, top });
     setOpenDeletePanelMessageId(messageId);
   }
 
@@ -1878,8 +1883,9 @@ export function ShoeMessageApp() {
                       onDragStart={(event) => event.preventDefault()}
                       onClick={() => { if (!isDeletedMessage) handleMessageTap(message.id); }}
                     >
-                      {!isDeletedMessage && openDeletePanelMessageId === message.id ? (
-                        <MessageDeletePanel above={deletePanelAbove} isOwnMessage={isOwnMessage} onReact={(reaction) => void toggleMessageReaction(message.id, reaction)} onCopy={() => void copyMessage(message)} onEdit={() => beginMessageEdit(message)} onDelete={() => deleteMessage(message)} onClose={() => setOpenDeletePanelMessageId(null)} />
+                      {!isDeletedMessage && openDeletePanelMessageId === message.id ? createPortal(
+                        <MessageDeletePanel position={deletePanelPosition} isOwnMessage={isOwnMessage} onReact={(reaction) => void toggleMessageReaction(message.id, reaction)} onCopy={() => void copyMessage(message)} onEdit={() => beginMessageEdit(message)} onDelete={() => deleteMessage(message)} onClose={() => setOpenDeletePanelMessageId(null)} />,
+                        document.body,
                       ) : null}
                       {!isDeletedMessage && quotedMessage ? <div className="mb-2 max-w-full rounded-2xl border-l-[3px] border-current/60 bg-black/10 px-3 py-2 text-left opacity-75"><p className="text-[10px] font-semibold opacity-90">{getMessageAccountId(quotedMessage.sender_id) === activeAccount ? "You" : getMessageAccountId(quotedMessage.sender_id)}</p><p className="line-clamp-2 break-words text-xs opacity-90">{quotedMessage.attachment_path ? (/\.(jpe?g|png|webp)$/i.test(quotedMessage.attachment_path) ? "Photo" : "File attachment") : quotedBody}</p></div> : null}
                       {isDeletedMessage ? <p className="py-1 text-sm italic text-muted-foreground">Deleted a message</p> : message.attachment_path ? (
