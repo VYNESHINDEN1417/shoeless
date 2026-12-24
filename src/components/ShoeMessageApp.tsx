@@ -458,12 +458,12 @@ function MessageAttachmentFile({ path }: { path: string }) {
   return <div className="my-2 flex items-center gap-2 rounded-md border border-current/20 bg-background/10 p-2 text-left"><Paperclip className="size-4 shrink-0" /><span className="max-w-48 truncate text-xs">{fileName}</span>{url ? <a href={url} download={fileName} className="ml-auto text-xs font-semibold underline">Download</a> : <span className="ml-auto text-xs">Loading…</span>}</div>;
 }
 
-function MessageDeletePanel({ position, isOwnMessage, onReact, onCopy, onEdit, onDelete, onClose }: { position: { right: number; top: number }; isOwnMessage: boolean; onReact: (reaction: "heart" | "laugh" | "like") => void; onCopy: () => void; onEdit: () => void; onDelete: () => Promise<void>; onClose: () => void }) {
+function MessageDeletePanel({ position, isOwnMessage, onReact, onCopy, onEdit, onDelete, onClose }: { position: { left?: number; right?: number; top: number }; isOwnMessage: boolean; onReact: (reaction: "heart" | "laugh" | "like") => void; onCopy: () => void; onEdit: () => void; onDelete: () => Promise<void>; onClose: () => void }) {
   const [deleting, setDeleting] = useState(false);
   const [deleteError, setDeleteError] = useState("");
   const iconButton = "grid size-9 place-items-center rounded-full transition-colors disabled:pointer-events-none disabled:opacity-35";
   return (
-    <div role="toolbar" aria-label="Message actions" onPointerDown={(event) => event.stopPropagation()} onClick={(event) => event.stopPropagation()} style={{ position: "fixed", right: position.right, top: position.top, maxWidth: "calc(100vw - 16px)" }} className="z-[100] flex w-max flex-nowrap items-center gap-1 rounded-full border border-border/80 bg-background/95 p-1.5 shadow-[0_5px_16px_rgba(0,0,0,0.24)] backdrop-blur-md">
+    <div role="toolbar" aria-label="Message actions" onPointerDown={(event) => event.stopPropagation()} onClick={(event) => event.stopPropagation()} style={{ position: "fixed", ...(position.left !== undefined ? { left: position.left } : { right: position.right }), top: position.top, maxWidth: "calc(100vw - 16px)" }} className="z-[100] flex w-max flex-nowrap items-center gap-1 rounded-full border border-border/80 bg-background/95 p-1.5 shadow-[0_5px_16px_rgba(0,0,0,0.24)] backdrop-blur-md">
       <button type="button" aria-label="Heart reaction" title="Heart" className={`${iconButton} text-rose-500 hover:bg-rose-500/10`} onClick={(event) => { event.preventDefault(); event.stopPropagation(); onReact("heart"); onClose(); }}><Heart className="size-[19px]" fill="currentColor" /></button>
       <button type="button" aria-label="Laugh reaction" title="Laugh" className={`${iconButton} text-amber-500 hover:bg-amber-500/10`} onClick={(event) => { event.preventDefault(); event.stopPropagation(); onReact("laugh"); onClose(); }}><span className="text-[19px] leading-none">😂</span></button>
       <button type="button" aria-label="Like reaction" title="Like" className={`${iconButton} text-blue-500 hover:bg-blue-500/10`} onClick={(event) => { event.preventDefault(); event.stopPropagation(); onReact("like"); onClose(); }}><ThumbsUp className="size-[19px]" fill="currentColor" /> </button>
@@ -1078,20 +1078,22 @@ export function ShoeMessageApp() {
     endMessageLongPress();
   }
 
-  function openMessageDeletePanel(messageId: string, target: HTMLElement) {
+  function openMessageDeletePanel(messageId: string, isOwnMessage: boolean, target: HTMLElement) {
     const messageRect = target.getBoundingClientRect();
     const panelHeight = 56;
-    // Anchor the toolbar's right edge to the selected message's actual right edge.
-    const right = Math.max(8, window.innerWidth - messageRect.right);
+    // Received-message controls align left; sent-message controls align right.
+    const horizontalPosition = isOwnMessage
+      ? { right: Math.max(8, window.innerWidth - messageRect.right) }
+      : { left: Math.max(8, messageRect.left) };
     const spaceBelow = window.innerHeight - messageRect.bottom;
     const placeAbove = spaceBelow < panelHeight + 12 && messageRect.top >= panelHeight + 12;
     const preferredTop = placeAbove ? messageRect.top - panelHeight - 8 : messageRect.bottom + 8;
     const top = Math.max(8, Math.min(window.innerHeight - panelHeight - 8, preferredTop));
-    setDeletePanelPosition({ right, top });
+    setDeletePanelPosition({ ...horizontalPosition, top });
     setOpenDeletePanelMessageId(messageId);
   }
 
-  function startMessageLongPress(messageId: string, event: React.PointerEvent<HTMLDivElement>) {
+  function startMessageLongPress(messageId: string, isOwnMessage: boolean, event: React.PointerEvent<HTMLDivElement>) {
     if (event.pointerType === "mouse" && event.button !== 0) return;
     const target = event.currentTarget;
     if (messageLongPressTimerRef.current !== null) window.clearTimeout(messageLongPressTimerRef.current);
@@ -1102,7 +1104,7 @@ export function ShoeMessageApp() {
         if (messageTapTimerRef.current !== null) window.clearTimeout(messageTapTimerRef.current);
         messageTapTimerRef.current = null;
       }
-      openMessageDeletePanel(messageId, target);
+      openMessageDeletePanel(messageId, isOwnMessage, target);
       messageLongPressTimerRef.current = null;
     }, 550);
   }
@@ -1871,12 +1873,12 @@ export function ShoeMessageApp() {
                     <div
                       style={{ touchAction: "pan-y", userSelect: "none", WebkitUserSelect: "none", WebkitTouchCallout: "none", transform: "translate3d(0, 0, 0)", transition: "transform 160ms cubic-bezier(.2,.8,.2,1)", ...(isOwnMessage && isImageOnlyMessage ? { width: "fit-content", maxWidth: "100%", display: "flex", justifyContent: "flex-end", marginLeft: "auto", marginRight: 0 } : {}) }}
                       className={`relative touch-pan-y select-none [&_*]:select-none [&_*]:[-webkit-touch-callout:none] ${spotlightMessageId === message.id ? "shadow-[0_6px_18px_rgba(0,0,0,0.26)]" : ""} ${isImageOnlyMessage ? (isOwnMessage ? "ml-auto w-fit max-w-full rounded-none bg-transparent p-0 text-white" : "mr-auto w-fit max-w-full rounded-none bg-transparent p-0 text-white") : `rounded-3xl px-3 py-2.5 ${isOwnMessage ? `${bubbleTailClass} bg-blue-600 text-white` : `${continuesSequence ? continuesIntoNext ? "rounded-tl-md rounded-bl-md" : "rounded-tl-md" : "rounded-bl-md"} bg-slate-100 text-slate-800 dark:bg-slate-200 dark:text-slate-900`}`}`}
-                      onPointerDown={(event) => { if (isDeletedMessage) return; if (isImageOnlyMessage && !(event.target instanceof Element && event.target.closest("[data-message-image-hitbox]"))) return; startReplySwipe(message.id, isOwnMessage, event); startMessageLongPress(message.id, event); }}
+                      onPointerDown={(event) => { if (isDeletedMessage) return; if (isImageOnlyMessage && !(event.target instanceof Element && event.target.closest("[data-message-image-hitbox]"))) return; startReplySwipe(message.id, isOwnMessage, event); startMessageLongPress(message.id, isOwnMessage, event); }}
                       onPointerMove={(event) => { if (!isDeletedMessage) moveReplySwipe(message.id, isOwnMessage, event); }}
                       onPointerUp={(event) => { if (!isDeletedMessage) endReplySwipe(message.id, event); }}
                       onPointerLeave={() => { if (!isDeletedMessage && !replySwipeRef.current?.active) endMessageLongPress(); }}
                       onPointerCancel={(event) => { if (!isDeletedMessage) endReplySwipe(message.id, event); }}
-                      onContextMenu={(event) => { if (isImageOnlyMessage && !(event.target instanceof Element && event.target.closest("[data-message-image-hitbox]"))) return; event.preventDefault(); if (!isDeletedMessage) openMessageDeletePanel(message.id, event.currentTarget); }}
+                      onContextMenu={(event) => { if (isImageOnlyMessage && !(event.target instanceof Element && event.target.closest("[data-message-image-hitbox]"))) return; event.preventDefault(); if (!isDeletedMessage) openMessageDeletePanel(message.id, isOwnMessage, event.currentTarget); }}
                       onSelectStart={(event) => event.preventDefault()}
                       onCopy={(event) => event.preventDefault()}
                       onCut={(event) => event.preventDefault()}
