@@ -1867,11 +1867,11 @@ export function ShoeMessageApp() {
                     <span aria-hidden="true" className="size-9 shrink-0" />
                   ) : null}
                   <div
-                    style={isOwnMessage && isImageOnlyMessage ? { width: "fit-content", maxWidth: "82%", marginLeft: "auto", marginRight: 0, display: "flex", flexDirection: "column", alignItems: "flex-end", textAlign: "right" } : undefined}
-                    className={`${isOwnMessage && isImageOnlyMessage ? "w-fit max-w-[82%] flex flex-col items-end text-right" : "w-fit max-w-[82%]"} ${!isOwnMessage ? "mr-auto" : "ml-auto"}`}>
+                    style={{ width: "fit-content", maxWidth: "82%", marginLeft: isOwnMessage ? "auto" : 0, marginRight: isOwnMessage ? 0 : "auto", display: "flex", flexDirection: "column", alignItems: isOwnMessage ? "flex-end" : "flex-start", textAlign: isOwnMessage ? "right" : "left" }}
+                    className={`w-fit max-w-[82%] ${!isOwnMessage ? "mr-auto" : "ml-auto"}`}>
 
                     <div
-                      style={{ touchAction: "pan-y", userSelect: "none", WebkitUserSelect: "none", WebkitTouchCallout: "none", transform: "translate3d(0, 0, 0)", transition: "transform 160ms cubic-bezier(.2,.8,.2,1)", ...(isOwnMessage && isImageOnlyMessage ? { width: "fit-content", maxWidth: "100%", display: "flex", justifyContent: "flex-end", marginLeft: "auto", marginRight: 0 } : {}) }}
+                      style={{ width: "fit-content", maxWidth: "100%", touchAction: "pan-y", userSelect: "none", WebkitUserSelect: "none", WebkitTouchCallout: "none", transform: "translate3d(0, 0, 0)", transition: "transform 160ms cubic-bezier(.2,.8,.2,1)", ...(isOwnMessage && isImageOnlyMessage ? { display: "flex", justifyContent: "flex-end", marginLeft: "auto", marginRight: 0 } : {}) }}
                       className={`relative touch-pan-y select-none [&_*]:select-none [&_*]:[-webkit-touch-callout:none] ${spotlightMessageId === message.id ? "shadow-[0_6px_18px_rgba(0,0,0,0.26)]" : ""} ${isImageOnlyMessage ? (isOwnMessage ? "ml-auto w-fit max-w-full rounded-none bg-transparent p-0 text-white" : "mr-auto w-fit max-w-full rounded-none bg-transparent p-0 text-white") : `rounded-3xl px-3 py-2.5 ${isOwnMessage ? `${bubbleTailClass} bg-blue-600 text-white` : `${continuesSequence ? continuesIntoNext ? "rounded-tl-md rounded-bl-md" : "rounded-tl-md" : "rounded-bl-md"} bg-slate-100 text-slate-800 dark:bg-slate-200 dark:text-slate-900`}`}`}
                       onPointerDown={(event) => { if (isDeletedMessage) return; if (isImageOnlyMessage && !(event.target instanceof Element && event.target.closest("[data-message-image-hitbox]"))) return; startReplySwipe(message.id, isOwnMessage, event); startMessageLongPress(message.id, isOwnMessage, event); }}
                       onPointerMove={(event) => { if (!isDeletedMessage) moveReplySwipe(message.id, isOwnMessage, event); }}
