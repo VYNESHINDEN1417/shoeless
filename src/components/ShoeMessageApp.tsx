@@ -187,7 +187,7 @@ function formatBytes(bytes: number) {
   return `${(bytes / (1024 * 1024 * 1024)).toFixed(2)} GB`;
 }
 
-function MessageAttachmentImage({ path, onDoubleTap, isNsfw = false, isOwnMessage = false, createdAt }: { path: string; onDoubleTap: () => void; isNsfw?: boolean; isOwnMessage?: boolean; createdAt: string }) {
+function MessageAttachmentImage({ path, onDoubleTap, onExpire, isNsfw = false, isOwnMessage = false, createdAt }: { path: string; onDoubleTap: () => void; onExpire: () => Promise<void>; isNsfw?: boolean; isOwnMessage?: boolean; createdAt: string }) {
   const [dialogOpen, setDialogOpen] = useState(false);
   const [now, setNow] = useState(() => Date.now());
   const nsfwExpiresAt = new Date(createdAt).getTime() + 10 * 60 * 1000;
@@ -199,6 +199,7 @@ function MessageAttachmentImage({ path, onDoubleTap, isNsfw = false, isOwnMessag
   const suppressNextClickRef = useRef(false);
   const lastTapRef = useRef<number | null>(null);
   const tapTimerRef = useRef<number | null>(null);
+  const expiryDeletionStartedRef = useRef(false);
 
   useEffect(() => () => {
     if (tapTimerRef.current !== null) window.clearTimeout(tapTimerRef.current);
@@ -218,7 +219,13 @@ function MessageAttachmentImage({ path, onDoubleTap, isNsfw = false, isOwnMessag
     setDialogOpen(false);
     lastTapRef.current = null;
     if (tapTimerRef.current !== null) window.clearTimeout(tapTimerRef.current);
-  }, [isNsfw, nsfwRemainingMs]);
+    if (!expiryDeletionStartedRef.current) {
+      expiryDeletionStartedRef.current = true;
+      void onExpire().catch(() => {
+        // The image stays hidden locally even if server-side deletion is rejected.
+      });
+    }
+  }, [isNsfw, nsfwRemainingMs, onExpire]);
 
   useEffect(() => {
     if (!path.startsWith("temporary/")) return;
@@ -1752,7 +1759,7 @@ export function ShoeMessageApp() {
                       {message.attachment_path ? (
                         <>
                           {/\.(jpe?g|png|webp)$/i.test(message.attachment_path)
-                            ? <MessageAttachmentImage path={message.attachment_path} isNsfw={parsedReply.isNsfw} isOwnMessage={isOwnMessage} createdAt={message.created_at} onDoubleTap={() => void toggleMessageReaction(message.id, "heart")} />
+                            ? <MessageAttachmentImage path={message.attachment_path} isNsfw={parsedReply.isNsfw} isOwnMessage={isOwnMessage} createdAt={message.created_at} onExpire={() => deleteMessage(message)} onDoubleTap={() => void toggleMessageReaction(message.id, "heart")} />
                             : <MessageAttachmentFile path={message.attachment_path} />}
                           {message.attachment_expires_at && !/\.(jpe?g|png|webp)$/i.test(message.attachment_path) ? <p className="mt-1 text-[10px] opacity-75">File expires at {new Date(message.attachment_expires_at).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })} (2-hour limit)</p> : null}
                         </>
