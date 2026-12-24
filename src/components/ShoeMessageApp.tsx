@@ -1982,15 +1982,17 @@ export function ShoeMessageApp() {
               </div>
             ) : null}
             <div className="space-y-3 border-t border-border pt-3">
-              <div className="space-y-1">
+              <div className="space-y-2">
                 <p className="font-medium">Expired image deletion recovery</p>
-                  <p className="text-xs text-muted-foreground">{pendingExpiryDeletions.length === 0 ? "No unfinished deletions." : `${pendingExpiryDeletions.length} unfinished deletion${pendingExpiryDeletions.length === 1 ? "" : "s"} saved on this device.`}</p>
-                  <Button type="button" variant="outline" size="sm" disabled={pendingExpiryDeletions.length === 0 || isRetryingExpiryDeletions} onClick={() => void retryPendingExpiryDeletions()}>
-                    {isRetryingExpiryDeletions ? <LoaderCircle aria-hidden="true" className="mr-2 size-4 animate-spin" /> : <RefreshCw aria-hidden="true" className="mr-2 size-4" />}
-                    Retry unfinished deletions
-                  </Button>
-                  {expiryDeletionStatus ? <p role="status" className="text-xs text-muted-foreground">{expiryDeletionStatus}</p> : null}
-                  <p className="font-medium">MAMI link</p>
+                <p className="text-xs text-muted-foreground">{pendingExpiryDeletions.length === 0 ? "No unfinished deletions." : `${pendingExpiryDeletions.length} unfinished deletion${pendingExpiryDeletions.length === 1 ? "" : "s"} saved on this device.`}</p>
+                <Button type="button" variant="outline" size="sm" disabled={pendingExpiryDeletions.length === 0 || isRetryingExpiryDeletions} onClick={() => void retryPendingExpiryDeletions()}>
+                  {isRetryingExpiryDeletions ? <LoaderCircle aria-hidden="true" className="mr-2 size-4 animate-spin" /> : <RefreshCw aria-hidden="true" className="mr-2 size-4" />}
+                  Retry unfinished deletions
+                </Button>
+                {expiryDeletionStatus ? <p role="status" className="text-xs text-muted-foreground">{expiryDeletionStatus}</p> : null}
+              </div>
+              <div className="space-y-1">
+                <p className="font-medium">MAMI link</p>
                 <p className="text-xs text-muted-foreground">Opens this conversation automatically as MAMI.</p>
                 <Button type="button" variant="outline" className="w-full" onClick={() => void copyConversationLink("042521")}>
                   <Copy aria-hidden="true" className="mr-2 size-4" />
