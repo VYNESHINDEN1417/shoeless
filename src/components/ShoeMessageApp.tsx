@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ClipboardEvent, type DragEvent, type FormEvent } from "react";
-import { ArrowLeft, Check, Copy, Footprints, Heart, Settings as Gear, LoaderCircle, Paperclip, Send, Trash2, X, Plus, Camera, Image as ImageIcon, Mic, Smile, ThumbsUp, Square } from "lucide-react";
+import { ArrowLeft, Check, Copy, Footprints, Heart, Settings as Gear, LoaderCircle, Paperclip, Send, Trash2, X, Plus, Camera, Image as ImageIcon, Mic, Smile, ThumbsUp, Square, Pencil } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
@@ -401,24 +401,29 @@ function MessageAttachmentFile({ path }: { path: string }) {
   return <div className="my-2 flex items-center gap-2 rounded-md border border-current/20 bg-background/10 p-2 text-left"><Paperclip className="size-4 shrink-0" /><span className="max-w-48 truncate text-xs">{fileName}</span>{url ? <a href={url} download={fileName} className="ml-auto text-xs font-semibold underline">Download</a> : <span className="ml-auto text-xs">Loading…</span>}</div>;
 }
 
-function MessageDeletePanel({ above, onDelete, onClose }: { above: boolean; onDelete: () => Promise<void>; onClose: () => void }) {
+function MessageDeletePanel({ above, isOwnMessage, onCopy, onEdit, onDelete, onClose }: { above: boolean; isOwnMessage: boolean; onCopy: () => void; onEdit: () => void; onDelete: () => Promise<void>; onClose: () => void }) {
   const [deleting, setDeleting] = useState(false);
   const [deleteError, setDeleteError] = useState("");
+  const iconButton = "grid size-10 place-items-center rounded-full transition-colors disabled:pointer-events-none disabled:opacity-35";
   return (
-    <div role="dialog" aria-label="Message actions" onPointerDown={(event) => event.stopPropagation()} onClick={(event) => event.stopPropagation()} className={`absolute right-0 z-30 flex items-center gap-2 whitespace-nowrap rounded-md border border-border bg-background p-2 text-left shadow-xl ${above ? "bottom-full mb-2" : "top-full mt-2"}`}>
-      <span className="px-1 text-xs text-muted-foreground">Message options</span>
-      <button type="button" disabled={deleting} onClick={async (event) => {
+    <div role="toolbar" aria-label="Message actions" onPointerDown={(event) => event.stopPropagation()} onClick={(event) => event.stopPropagation()} className={`absolute left-1/2 z-40 flex -translate-x-1/2 items-center gap-1 rounded-full border border-border/80 bg-background/95 p-1.5 shadow-xl backdrop-blur-md ${above ? "bottom-full mb-3" : "top-full mt-3"}`}>
+      <button type="button" aria-label="Copy message" title="Copy" className={`${iconButton} text-foreground hover:bg-accent`} onClick={(event) => { event.preventDefault(); event.stopPropagation(); onCopy(); onClose(); }}>
+        <Copy className="size-[18px]" />
+      </button>
+      <button type="button" aria-label="Edit message" title="Edit" disabled={!isOwnMessage || deleting} className={`${iconButton} text-foreground hover:bg-accent`} onClick={(event) => { event.preventDefault(); event.stopPropagation(); onEdit(); }}>
+        <Pencil className="size-[18px]" />
+      </button>
+      <button type="button" aria-label="Delete message" title="Delete" disabled={deleting} className={`${iconButton} text-red-500 hover:bg-red-500/10`} onClick={async (event) => {
         event.preventDefault(); event.stopPropagation();
         if (deleting) return;
         setDeleteError(""); setDeleting(true);
         try { await onDelete(); onClose(); }
         catch (error) { setDeleteError(error instanceof Error ? error.message : "Deletion failed. Check the conversation error for details."); }
         finally { setDeleting(false); }
-      }} className="inline-flex h-9 items-center justify-center rounded-md bg-destructive px-3 text-sm font-medium text-destructive-foreground shadow-sm disabled:pointer-events-none disabled:opacity-50">
-        {deleting ? <LoaderCircle className="mr-1 size-3 animate-spin" /> : <Trash2 className="mr-1 size-3" />}Delete
+      }}>
+        {deleting ? <LoaderCircle className="size-[18px] animate-spin" /> : <Trash2 className="size-[18px]" />}
       </button>
-      <button type="button" disabled={deleting} onClick={(event) => { event.preventDefault(); event.stopPropagation(); onClose(); }} className="inline-flex h-9 items-center justify-center rounded-md px-3 text-sm font-medium text-muted-foreground hover:bg-accent disabled:pointer-events-none disabled:opacity-50">Cancel</button>
-      {deleteError ? <p role="alert" className="absolute right-0 top-full mt-2 w-64 rounded-md border border-destructive/40 bg-background p-2 text-left text-xs text-destructive shadow-lg">{deleteError}</p> : null}
+      {deleteError ? <p role="alert" className="absolute left-1/2 top-full mt-2 w-64 -translate-x-1/2 rounded-md border border-destructive/40 bg-background p-2 text-left text-xs text-destructive shadow-lg">{deleteError}</p> : null}
     </div>
   );
 }
@@ -459,6 +464,7 @@ export function ShoeMessageApp() {
   const [deletePanelAbove, setDeletePanelAbove] = useState(false);
   const reactionLocksRef = useRef<Set<string>>(new Set());
   const [reply, setReply] = useState("");
+  const [editingMessageId, setEditingMessageId] = useState<string | null>(null);
   const [replyTargetId, setReplyTargetId] = useState<string | null>(null);
   const replySwipeRef = useRef<{ messageId: string; startX: number; startY: number; active: boolean; offset: number } | null>(null);
   const [replySwipe, setReplySwipe] = useState<{ messageId: string; offset: number } | null>(null);
@@ -792,6 +798,43 @@ export function ShoeMessageApp() {
       return true;
     } catch {
       return false;
+    }
+  }
+
+  async function updateMessage(messageId: string, content: string) {
+    const original = messages.find((item) => item.id === messageId);
+    if (!original || original.sender_id !== senderId) throw new Error("You can only edit your own messages.");
+    const parsed = parseReplyContent(original.content);
+    const { data, error } = await supabase
+      .from("shoe_messages")
+      .update({ content: encodeReplyContent(content, parsed.replyToId) })
+      .eq("id", messageId)
+      .eq("sender_id", senderId)
+      .select("id, content, shoe_id, sender_id, created_at, attachment_path, attachment_expires_at, conversation_id")
+      .maybeSingle();
+    if (error || !data) throw error ?? new Error("The message could not be updated.");
+    setMessages((current) => current.map((item) => item.id === messageId ? data : item));
+    setEditingMessageId(null);
+  }
+
+  function beginMessageEdit(message: ShoeMessageRow) {
+    if (message.sender_id !== senderId) return;
+    setReply(parseReplyContent(message.content).body);
+    setEditingMessageId(message.id);
+    setReplyTargetId(null);
+    setOpenDeletePanelMessageId(null);
+    setSelectedImage(null);
+    setUploadedImagePath(null);
+    setAttachmentError("");
+  }
+
+  async function copyMessage(message: ShoeMessageRow) {
+    const body = parseReplyContent(message.content).body;
+    if (!body) return;
+    try {
+      await navigator.clipboard.writeText(body);
+    } catch {
+      setConversationError("Could not copy this message. Clipboard access may be unavailable in this browser.");
     }
   }
 
@@ -1154,6 +1197,20 @@ export function ShoeMessageApp() {
     event.preventDefault();
     const content = reply.trim();
     if ((!content && !selectedImage) || !senderId || isSending) return;
+    if (editingMessageId) {
+      if (!content) return;
+      setIsSending(true);
+      setConversationError("");
+      try {
+        await updateMessage(editingMessageId, content);
+        setReply("");
+      } catch (error) {
+        setConversationError(error instanceof Error ? error.message : "Your message could not be edited.");
+      } finally {
+        setIsSending(false);
+      }
+      return;
+    }
 
     setIsSending(true);
     setConversationError("");
@@ -1181,6 +1238,7 @@ export function ShoeMessageApp() {
     if (sent) {
       setReply("");
       setReplyTargetId(null);
+      setEditingMessageId(null);
       setSelectedImage(null);
       setUploadedImagePath(null);
       setAttachmentError("");
@@ -1646,7 +1704,7 @@ export function ShoeMessageApp() {
                       onClick={() => handleMessageTap(message.id)}
                     >
                       {openDeletePanelMessageId === message.id ? (
-                        <MessageDeletePanel above={deletePanelAbove} onDelete={() => deleteMessage(message)} onClose={() => setOpenDeletePanelMessageId(null)} />
+                        <MessageDeletePanel above={deletePanelAbove} isOwnMessage={isOwnMessage} onCopy={() => void copyMessage(message)} onEdit={() => beginMessageEdit(message)} onDelete={() => deleteMessage(message)} onClose={() => setOpenDeletePanelMessageId(null)} />
                       ) : null}
                       {quotedMessage ? <div className="mb-2 max-w-full rounded-2xl border-l-[3px] border-current/60 bg-black/10 px-3 py-2 text-left opacity-75"><p className="text-[10px] font-semibold opacity-90">{getMessageAccountId(quotedMessage.sender_id) === activeAccount ? "You" : getMessageAccountId(quotedMessage.sender_id)}</p><p className="line-clamp-2 break-words text-xs opacity-90">{quotedMessage.attachment_path ? (/\.(jpe?g|png|webp)$/i.test(quotedMessage.attachment_path) ? "Photo" : "File attachment") : quotedBody}</p></div> : null}
                       {message.attachment_path ? (
@@ -1795,9 +1853,9 @@ export function ShoeMessageApp() {
               <button type="button" aria-label="Open gallery" disabled={isSending || !senderId} onClick={() => imageInputRef.current?.click()} className="grid size-8 shrink-0 place-items-center text-[#a9bbff]"><ImageIcon className="size-5" /></button>
               <button type="button" aria-label={isRecording ? "Stop recording" : "Record audio"} disabled={isSending || !senderId} onClick={() => isRecording ? stopAudioRecording() : void startAudioRecording()} className="grid size-8 shrink-0 place-items-center text-[#a9bbff]">{isRecording ? <Square className="size-4 fill-current" /> : <Mic className="size-5" />}</button>
               <div className="relative flex h-10 min-w-0 flex-1 items-center rounded-full bg-black px-3">
-                <Input aria-label="Write a message" name="message" value={reply} onChange={(event) => setReply(event.target.value)} placeholder={isRecording ? "Recording audio…" : "Message"} autoComplete="off" maxLength={2000} className="h-9 min-w-0 border-0 bg-transparent px-0 text-[13px] text-white shadow-none placeholder:text-white/65 focus-visible:ring-0" />
-                <button type="button" aria-label="Open emoji list" onClick={() => setEmojiPickerOpen((open) => !open)} className="ml-1 grid size-7 shrink-0 place-items-center text-[#a9bbff]"><Smile className="size-5" /></button>
-                {emojiPickerOpen ? <div role="dialog" aria-label="Emoji picker" className="absolute bottom-full right-0 z-50 mb-3 grid w-64 grid-cols-8 gap-1 rounded-xl border border-border bg-background p-2 shadow-xl">{["😀","😂","🥹","😍","😘","😊","😭","😎","🤔","🙄","❤️","💕","🔥","👍","🙏","🎉","👏","🥰","😅","💀","✨","💙","🤍","🤣","😴","🤝","🥳","😢","😡","💯","🫶","👀"].map((emoji) => <button key={emoji} type="button" onClick={() => insertEmoji(emoji)} className="grid size-7 place-items-center rounded hover:bg-accent">{emoji}</button>)}</div> : null}
+                <Input aria-label={editingMessageId ? "Edit message" : "Write a message"} name="message" value={reply} onChange={(event) => setReply(event.target.value)} placeholder={editingMessageId ? "Edit message…" : isRecording ? "Recording audio…" : "Message"} autoComplete="off" maxLength={2000} className="h-9 min-w-0 border-0 bg-transparent px-0 text-[13px] text-white shadow-none placeholder:text-white/65 focus-visible:ring-0" />
+                <button type="button" aria-label={editingMessageId ? "Cancel edit" : "Open emoji list"} onClick={() => editingMessageId ? (setEditingMessageId(null), setReply("")) : setEmojiPickerOpen((open) => !open)} className="ml-1 grid size-7 shrink-0 place-items-center text-[#a9bbff]"><Smile className="size-5" /></button>
+                {emojiPickerOpen && !editingMessageId ? <div role="dialog" aria-label="Emoji picker" className="absolute bottom-full right-0 z-50 mb-3 grid w-64 grid-cols-8 gap-1 rounded-xl border border-border bg-background p-2 shadow-xl">{["😀","😂","🥹","😍","😘","😊","😭","😎","🤔","🙄","❤️","💕","🔥","👍","🙏","🎉","👏","🥰","😅","💀","✨","💙","🤍","🤣","😴","🤝","🥳","😢","😡","💯","🫶","👀"].map((emoji) => <button key={emoji} type="button" onClick={() => insertEmoji(emoji)} className="grid size-7 place-items-center rounded hover:bg-accent">{emoji}</button>)}</div> : null}
               </div>
               {reply.trim() || selectedImage ? <button type="submit" aria-label="Send message" disabled={isSending || !senderId} className="grid size-8 shrink-0 place-items-center text-[#a9bbff]">{isSending ? <LoaderCircle className="size-5 animate-spin" /> : <Send className="size-5" />}</button> : <button type="button" aria-label="Send thumbs up" disabled={isSending || !senderId} onClick={() => void sendThumbsUp()} className="grid size-8 shrink-0 place-items-center text-[#a9bbff]"><ThumbsUp className="size-5 fill-current" /></button>}
             </div>
