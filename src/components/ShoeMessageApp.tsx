@@ -532,7 +532,7 @@ export function ShoeMessageApp() {
   const suppressMessageClickRef = useRef(false);
   const [openDeletePanelMessageId, setOpenDeletePanelMessageId] = useState<string | null>(null);
   const [spotlightMessageId, setSpotlightMessageId] = useState<string | null>(null);
-  const [deletePanelPosition, setDeletePanelPosition] = useState({ left: 8, top: 8 });
+  const [deletePanelPosition, setDeletePanelPosition] = useState({ right: 8, top: 8 });
 
   useEffect(() => {
     if (openDeletePanelMessageId) {
