@@ -379,6 +379,7 @@ function MessageAttachmentImage({ path, onDoubleTap, onExpire, isNsfw = false, i
       <button
         type="button"
         aria-label="Open image full screen or double-tap to heart"
+        data-message-image-hitbox="true"
         onClick={handleImageTap}
         className="block max-w-full touch-manipulation cursor-zoom-in overflow-visible rounded-sm focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
       >
@@ -1842,17 +1843,17 @@ export function ShoeMessageApp() {
                   ) : !isOwnMessage ? (
                     <span aria-hidden="true" className="size-9 shrink-0" />
                   ) : null}
-                  <div className={`${isOwnMessage && isImageOnlyMessage ? "ml-auto flex w-[82%] max-w-[82%] flex-col items-end text-right" : "max-w-[82%]"} ${!isOwnMessage ? "mr-auto" : ""}`}>
+                  <div className={`${isOwnMessage && isImageOnlyMessage ? "ml-auto flex w-fit max-w-[82%] flex-col items-end text-right" : "max-w-[82%]"} ${!isOwnMessage ? "mr-auto" : ""}`}>
 
                     <div
                       style={{ touchAction: "pan-y", userSelect: "none", WebkitUserSelect: "none", WebkitTouchCallout: "none", transform: "translate3d(0, 0, 0)", transition: "transform 160ms cubic-bezier(.2,.8,.2,1)" }}
                       className={`relative touch-pan-y select-none [&_*]:select-none [&_*]:[-webkit-touch-callout:none] ${isImageOnlyMessage ? (isOwnMessage ? "ml-auto w-fit max-w-full rounded-none bg-transparent p-0 text-white" : "mr-auto w-fit max-w-full rounded-none bg-transparent p-0 text-white") : `rounded-3xl px-3 py-2.5 ${isOwnMessage ? `${bubbleTailClass} bg-blue-600 text-white` : `${continuesSequence ? continuesIntoNext ? "rounded-tl-md rounded-bl-md" : "rounded-tl-md" : "rounded-bl-md"} bg-slate-100 text-slate-800 dark:bg-slate-200 dark:text-slate-900`}`}`}
-                      onPointerDown={(event) => { if (isDeletedMessage) return; startReplySwipe(message.id, isOwnMessage, event); startMessageLongPress(message.id, event); }}
+                      onPointerDown={(event) => { if (isDeletedMessage) return; if (isImageOnlyMessage && !(event.target instanceof Element && event.target.closest("[data-message-image-hitbox]"))) return; startReplySwipe(message.id, isOwnMessage, event); startMessageLongPress(message.id, event); }}
                       onPointerMove={(event) => { if (!isDeletedMessage) moveReplySwipe(message.id, isOwnMessage, event); }}
                       onPointerUp={(event) => { if (!isDeletedMessage) endReplySwipe(message.id, event); }}
                       onPointerLeave={() => { if (!isDeletedMessage && !replySwipeRef.current?.active) endMessageLongPress(); }}
                       onPointerCancel={(event) => { if (!isDeletedMessage) endReplySwipe(message.id, event); }}
-                      onContextMenu={(event) => { event.preventDefault(); if (!isDeletedMessage) openMessageDeletePanel(message.id, event.currentTarget); }}
+                      onContextMenu={(event) => { if (isImageOnlyMessage && !(event.target instanceof Element && event.target.closest("[data-message-image-hitbox]"))) return; event.preventDefault(); if (!isDeletedMessage) openMessageDeletePanel(message.id, event.currentTarget); }}
                       onSelectStart={(event) => event.preventDefault()}
                       onCopy={(event) => event.preventDefault()}
                       onCut={(event) => event.preventDefault()}
