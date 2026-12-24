@@ -458,12 +458,12 @@ function MessageAttachmentFile({ path }: { path: string }) {
   return <div className="my-2 flex items-center gap-2 rounded-md border border-current/20 bg-background/10 p-2 text-left"><Paperclip className="size-4 shrink-0" /><span className="max-w-48 truncate text-xs">{fileName}</span>{url ? <a href={url} download={fileName} className="ml-auto text-xs font-semibold underline">Download</a> : <span className="ml-auto text-xs">Loading…</span>}</div>;
 }
 
-function MessageDeletePanel({ position, isOwnMessage, onReact, onCopy, onEdit, onDelete, onClose }: { position: { left: number; top: number }; isOwnMessage: boolean; onReact: (reaction: "heart" | "laugh" | "like") => void; onCopy: () => void; onEdit: () => void; onDelete: () => Promise<void>; onClose: () => void }) {
+function MessageDeletePanel({ position, isOwnMessage, onReact, onCopy, onEdit, onDelete, onClose }: { position: { right: number; top: number }; isOwnMessage: boolean; onReact: (reaction: "heart" | "laugh" | "like") => void; onCopy: () => void; onEdit: () => void; onDelete: () => Promise<void>; onClose: () => void }) {
   const [deleting, setDeleting] = useState(false);
   const [deleteError, setDeleteError] = useState("");
   const iconButton = "grid size-9 place-items-center rounded-full transition-colors disabled:pointer-events-none disabled:opacity-35";
   return (
-    <div role="toolbar" aria-label="Message actions" onPointerDown={(event) => event.stopPropagation()} onClick={(event) => event.stopPropagation()} style={{ position: "fixed", left: position.left, top: position.top, maxWidth: "calc(100vw - 16px)" }} className="z-[100] flex w-max flex-nowrap items-center gap-1 rounded-full border border-border/80 bg-background/95 p-1.5 shadow-xl backdrop-blur-md">
+    <div role="toolbar" aria-label="Message actions" onPointerDown={(event) => event.stopPropagation()} onClick={(event) => event.stopPropagation()} style={{ position: "fixed", right: position.right, top: position.top, maxWidth: "calc(100vw - 16px)" }} className="z-[100] flex w-max flex-nowrap items-center gap-1 rounded-full border border-border/80 bg-background/95 p-1.5 shadow-xl backdrop-blur-md">
       <button type="button" aria-label="Heart reaction" title="Heart" className={`${iconButton} text-rose-500 hover:bg-rose-500/10`} onClick={(event) => { event.preventDefault(); event.stopPropagation(); onReact("heart"); onClose(); }}><Heart className="size-[19px]" fill="currentColor" /></button>
       <button type="button" aria-label="Laugh reaction" title="Laugh" className={`${iconButton} text-amber-500 hover:bg-amber-500/10`} onClick={(event) => { event.preventDefault(); event.stopPropagation(); onReact("laugh"); onClose(); }}><span className="text-[19px] leading-none">😂</span></button>
       <button type="button" aria-label="Like reaction" title="Like" className={`${iconButton} text-blue-500 hover:bg-blue-500/10`} onClick={(event) => { event.preventDefault(); event.stopPropagation(); onReact("like"); onClose(); }}><ThumbsUp className="size-[19px]" fill="currentColor" /> </button>
@@ -1080,14 +1080,14 @@ export function ShoeMessageApp() {
 
   function openMessageDeletePanel(messageId: string, target: HTMLElement) {
     const messageRect = target.getBoundingClientRect();
-    const panelWidth = Math.min(304, window.innerWidth - 16);
     const panelHeight = 56;
-    const left = Math.max(8, Math.min(window.innerWidth - panelWidth - 8, messageRect.right - panelWidth));
+    // Anchor the toolbar's right edge to the selected message's actual right edge.
+    const right = Math.max(8, window.innerWidth - messageRect.right);
     const spaceBelow = window.innerHeight - messageRect.bottom;
     const placeAbove = spaceBelow < panelHeight + 12 && messageRect.top >= panelHeight + 12;
     const preferredTop = placeAbove ? messageRect.top - panelHeight - 8 : messageRect.bottom + 8;
     const top = Math.max(8, Math.min(window.innerHeight - panelHeight - 8, preferredTop));
-    setDeletePanelPosition({ left, top });
+    setDeletePanelPosition({ right, top });
     setOpenDeletePanelMessageId(messageId);
   }
 
