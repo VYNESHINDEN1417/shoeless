@@ -740,7 +740,10 @@ export function ShoeMessageApp() {
   }, [messages, screen]);
 
   async function insertMessage(content: string, shoeId: number | null, attachmentPath: string | null = null, replyToId: string | null = null) {
-    if (!senderId) return false;
+    if (!senderId) {
+      if (attachmentPath) setAttachmentError("The image was uploaded, but it could not be attached because your sender session is unavailable. Sign in again and retry.");
+      return false;
+    }
 
     try {
       const { data, error } = await supabase
@@ -749,10 +752,18 @@ export function ShoeMessageApp() {
         .select("id, content, shoe_id, sender_id, created_at, attachment_path, attachment_expires_at, conversation_id")
         .single();
 
-      if (error || !data) return false;
+      if (error || !data) {
+        const detail = error?.message ?? "The database returned no saved message record.";
+        if (attachmentPath) setAttachmentError(`Image uploaded, but the message record could not be saved: ${detail}`);
+        else setConversationError(`Your message could not be saved: ${detail}`);
+        return false;
+      }
       setMessages((current) => mergeMessages(current, [data]));
       return true;
-    } catch {
+    } catch (error) {
+      const detail = error instanceof Error ? error.message : "An unexpected network or database error occurred.";
+      if (attachmentPath) setAttachmentError(`Image uploaded, but the message record could not be saved: ${detail}`);
+      else setConversationError(`Your message could not be saved: ${detail}`);
       return false;
     }
   }
@@ -1207,9 +1218,9 @@ export function ShoeMessageApp() {
       setSelectedImage(null);
       setUploadedImagePath(null);
       setAttachmentError("");
-    } else if (selectedImage) {
-      setAttachmentError("The image could not be sent. Retry to send it again.");
-    } else {
+    } else if (selectedImage && !attachmentError) {
+      setAttachmentError("The image could not be sent because the message could not be saved. Check your connection and retry.");
+    } else if (!selectedImage) {
       setConversationError("Your message could not be sent. Please try again.");
     }
   }
