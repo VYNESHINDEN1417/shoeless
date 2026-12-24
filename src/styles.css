@@ -344,3 +344,28 @@ body.viewport-scroll-locked {
   min-height: 0 !important;
   overflow: hidden !important;
 }
+
+
+/* Hard-lock the document and app root on the shared-image route. */
+html.viewport-scroll-locked,
+html.viewport-scroll-locked body,
+html.viewport-scroll-locked #root,
+body.viewport-scroll-locked,
+#root:has(main.fixed.inset-0) {
+  position: fixed !important;
+  inset: 0 !important;
+  display: block !important;
+  box-sizing: border-box !important;
+  width: 100% !important;
+  height: 100dvh !important;
+  min-width: 0 !important;
+  min-height: 0 !important;
+  max-width: 100% !important;
+  max-height: 100dvh !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  overflow: hidden !important;
+  overscroll-behavior: none !important;
+  touch-action: none !important;
+  -webkit-overflow-scrolling: auto !important;
+}
