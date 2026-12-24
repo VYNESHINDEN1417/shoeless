@@ -1842,7 +1842,7 @@ export function ShoeMessageApp() {
                   ) : !isOwnMessage ? (
                     <span aria-hidden="true" className="size-9 shrink-0" />
                   ) : null}
-                  <div className={`max-w-[82%] ${isOwnMessage ? (isImageOnlyMessage ? "ml-auto flex w-full flex-col items-end text-right" : "text-right") : "mr-auto"}`}>
+                  <div className={`${isOwnMessage && isImageOnlyMessage ? "ml-auto flex w-[82%] max-w-[82%] flex-col items-end text-right" : "max-w-[82%]"} ${!isOwnMessage ? "mr-auto" : ""}`}>
 
                     <div
                       style={{ touchAction: "pan-y", userSelect: "none", WebkitUserSelect: "none", WebkitTouchCallout: "none", transform: "translate3d(0, 0, 0)", transition: "transform 160ms cubic-bezier(.2,.8,.2,1)" }}
