@@ -64,7 +64,7 @@ jobs:
 
           const expiredFinal = temporary
             .filter(({ name }) => {
-              const match = name.match(/^(\\d+)-[0-9a-f-]{36}\\.(jpg|png|webp)$/i);
+              const match = name.match(/^(\d+)-[0-9a-f-]{36}\.(jpg|png|webp)$/i);
               return match && now >= Number(match[1]) + temporaryTtl;
             })
             .map(({ name }) => `temporary/${name}`);
