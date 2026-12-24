@@ -1767,7 +1767,7 @@ export function ShoeMessageApp() {
             </Button>
           </header>
 
-          <main className="flex min-h-0 flex-1 flex-col pb-3 pt-4 sm:pt-5">
+          <main className="flex min-h-0 flex-1 flex-col overflow-hidden pb-3 pt-4 sm:pt-5">
             <div className="mb-5 flex items-end justify-between gap-4 sm:mb-7">
               <div>
                 <p className="text-[11px] font-medium uppercase tracking-[0.16em] text-muted-foreground">
@@ -1778,13 +1778,13 @@ export function ShoeMessageApp() {
               <p className="shrink-0 pb-1 text-sm text-muted-foreground">08 styles</p>
             </div>
 
-            <ul className="grid min-h-0 flex-1 grid-cols-2 grid-rows-4 gap-x-3 gap-y-2 sm:grid-cols-3 sm:grid-rows-3 sm:gap-x-5 lg:grid-cols-4 lg:grid-rows-2">
+            <ul className="grid min-h-0 min-w-0 flex-1 grid-cols-2 grid-rows-4 gap-x-3 gap-y-2 overflow-hidden sm:grid-cols-3 sm:grid-rows-3 sm:gap-x-5 lg:grid-cols-4 lg:grid-rows-2">
               {SHOE_MESSAGES.map((shoe) => (
-                <li key={shoe.shoeId} className="min-w-0">
+                <li key={shoe.shoeId} className="min-h-0 min-w-0 overflow-hidden">
                   <Button
                     type="button"
                     variant="ghost"
-                    className="group relative min-h-0 w-full flex-1 rounded-sm border border-border bg-card p-0 shadow-none hover:bg-card"
+                    className="group relative h-full min-h-0 w-full overflow-hidden rounded-sm border border-border bg-card p-0 shadow-none hover:bg-card"
                     aria-label={`Send ${shoe.text}`}
                     disabled={isSending || !senderId}
                     onClick={() => void handleShoeClick(shoe.shoeId)}
