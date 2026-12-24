@@ -92,21 +92,22 @@ function parseEditEvent(message: ShoeMessageRow) {
 
 function parseReactionEvent(message: ShoeMessageRow) {
   if (message.shoe_id !== null || message.attachment_path !== null) return null;
-  const match = message.content.match(/^__SHOESHOE_REACTION__:(heart|unheart):([0-9a-f-]{36})$/i);
+  const match = message.content.match(/^__SHOESHOE_REACTION__:(heart|unheart|laugh|unlaugh|like|unlike):([0-9a-f-]{36})$/i);
   if (!match) return null;
-  return { action: match[1] as "heart" | "unheart", messageId: match[2]! };
+  return { action: match[1] as "heart" | "unheart" | "laugh" | "unlaugh" | "like" | "unlike", messageId: match[2]! };
 }
 
 function getActiveReactions(messages: ShoeMessageRow[]) {
-  const active = new Map<string, { message_id: string; sender_id: string; reaction: "heart" }>();
+  const active = new Map<string, { message_id: string; sender_id: string; reaction: "heart" | "laugh" | "like" }>();
   for (const message of messages) {
     const event = parseReactionEvent(message);
     if (!event) continue;
-    const key = `${event.messageId}:${message.sender_id}`;
-    if (event.action === "heart") {
-      active.set(key, { message_id: event.messageId, sender_id: message.sender_id, reaction: "heart" });
-    } else {
+    const reaction = event.action.replace(/^un/, "") as "heart" | "laugh" | "like";
+    const key = `${event.messageId}:${message.sender_id}:${reaction}`;
+    if (event.action.startsWith("un")) {
       active.delete(key);
+    } else {
+      active.set(key, { message_id: event.messageId, sender_id: message.sender_id, reaction });
     }
   }
   return Array.from(active.values());
@@ -413,12 +414,16 @@ function MessageAttachmentFile({ path }: { path: string }) {
   return <div className="my-2 flex items-center gap-2 rounded-md border border-current/20 bg-background/10 p-2 text-left"><Paperclip className="size-4 shrink-0" /><span className="max-w-48 truncate text-xs">{fileName}</span>{url ? <a href={url} download={fileName} className="ml-auto text-xs font-semibold underline">Download</a> : <span className="ml-auto text-xs">Loading…</span>}</div>;
 }
 
-function MessageDeletePanel({ above, isOwnMessage, onCopy, onEdit, onDelete, onClose }: { above: boolean; isOwnMessage: boolean; onCopy: () => void; onEdit: () => void; onDelete: () => Promise<void>; onClose: () => void }) {
+function MessageDeletePanel({ above, isOwnMessage, onReact, onCopy, onEdit, onDelete, onClose }: { above: boolean; isOwnMessage: boolean; onReact: (reaction: "heart" | "laugh" | "like") => void; onCopy: () => void; onEdit: () => void; onDelete: () => Promise<void>; onClose: () => void }) {
   const [deleting, setDeleting] = useState(false);
   const [deleteError, setDeleteError] = useState("");
-  const iconButton = "grid size-10 place-items-center rounded-full transition-colors disabled:pointer-events-none disabled:opacity-35";
+  const iconButton = "grid size-9 place-items-center rounded-full transition-colors disabled:pointer-events-none disabled:opacity-35";
   return (
     <div role="toolbar" aria-label="Message actions" onPointerDown={(event) => event.stopPropagation()} onClick={(event) => event.stopPropagation()} className={`absolute left-1/2 z-40 flex -translate-x-1/2 items-center gap-1 rounded-full border border-border/80 bg-background/95 p-1.5 shadow-xl backdrop-blur-md ${above ? "bottom-full mb-3" : "top-full mt-3"}`}>
+      <button type="button" aria-label="Heart reaction" title="Heart" className={`${iconButton} text-rose-500 hover:bg-rose-500/10`} onClick={(event) => { event.preventDefault(); event.stopPropagation(); onReact("heart"); onClose(); }}><Heart className="size-[19px]" fill="currentColor" /></button>
+      <button type="button" aria-label="Laugh reaction" title="Laugh" className={`${iconButton} text-amber-500 hover:bg-amber-500/10`} onClick={(event) => { event.preventDefault(); event.stopPropagation(); onReact("laugh"); onClose(); }}><span className="text-[19px] leading-none">😂</span></button>
+      <button type="button" aria-label="Like reaction" title="Like" className={`${iconButton} text-blue-500 hover:bg-blue-500/10`} onClick={(event) => { event.preventDefault(); event.stopPropagation(); onReact("like"); onClose(); }}><ThumbsUp className="size-[19px]" fill="currentColor" /> </button>
+      <span aria-hidden="true" className="mx-0.5 h-6 w-px bg-border" />
       <button type="button" aria-label="Copy message" title="Copy" className={`${iconButton} text-foreground hover:bg-accent`} onClick={(event) => { event.preventDefault(); event.stopPropagation(); onCopy(); onClose(); }}>
         <Copy className="size-[18px]" />
       </button>
@@ -889,13 +894,14 @@ export function ShoeMessageApp() {
     setMessages((current) => current.filter((item) => item.id !== message.id));
   }
 
-  async function toggleHeartReaction(messageId: string) {
-    if (!senderId || reactionLocksRef.current.has(messageId)) return;
-    reactionLocksRef.current.add(messageId);
+  async function toggleMessageReaction(messageId: string, reactionType: "heart" | "laugh" | "like") {
+    const lockKey = `${messageId}:${reactionType}`;
+    if (!senderId || reactionLocksRef.current.has(lockKey)) return;
+    reactionLocksRef.current.add(lockKey);
     const alreadyReacted = getActiveReactions(messages).some(
-      (reaction) => reaction.message_id === messageId && reaction.sender_id === senderId,
+      (reaction) => reaction.message_id === messageId && reaction.sender_id === senderId && reaction.reaction === reactionType,
     );
-    const action = alreadyReacted ? "unheart" : "heart";
+    const action = alreadyReacted ? `un${reactionType}` : reactionType;
 
     try {
       const { data, error } = await supabase
@@ -918,7 +924,7 @@ export function ShoeMessageApp() {
     } catch {
       setConversationError("The heart reaction could not be updated. Please try again.");
     } finally {
-      reactionLocksRef.current.delete(messageId);
+      reactionLocksRef.current.delete(lockKey);
     }
   }
 
@@ -1678,11 +1684,9 @@ export function ShoeMessageApp() {
               const quotedMessage = parsedReply.replyToId ? visibleMessages.find((item) => item.id === parsedReply.replyToId) ?? null : null;
               const quotedBody = quotedMessage ? parseReplyContent(quotedMessage.content).body : "";
               const isImageOnlyMessage = message.attachment_path !== null && parsedReply.body === "Image attachment";
-              const messageReactions = reactions.filter(
-                (reaction) => reaction.message_id === message.id && reaction.reaction === "heart",
-              );
-              const ownHeart = messageReactions.some((reaction) => reaction.sender_id === senderId);
-              const heartingAccounts = new Set(messageReactions.map((reaction) => getMessageAccountId(reaction.sender_id)));
+              const messageReactions = reactions.filter((reaction) => reaction.message_id === message.id);
+              const ownHeart = messageReactions.some((reaction) => reaction.sender_id === senderId && reaction.reaction === "heart");
+              const heartingAccounts = new Set(messageReactions.filter((reaction) => reaction.reaction === "heart").map((reaction) => getMessageAccountId(reaction.sender_id)));
               const isMutualHeart = heartingAccounts.size >= 2;
               return (
                 <div key={message.id} className={`${continuesSequence ? "mt-1 space-y-1" : index === 0 ? "space-y-1" : "mt-5 space-y-1"}`}>
@@ -1732,13 +1736,13 @@ export function ShoeMessageApp() {
                       onClick={() => handleMessageTap(message.id)}
                     >
                       {openDeletePanelMessageId === message.id ? (
-                        <MessageDeletePanel above={deletePanelAbove} isOwnMessage={isOwnMessage} onCopy={() => void copyMessage(message)} onEdit={() => beginMessageEdit(message)} onDelete={() => deleteMessage(message)} onClose={() => setOpenDeletePanelMessageId(null)} />
+                        <MessageDeletePanel above={deletePanelAbove} isOwnMessage={isOwnMessage} onReact={(reaction) => void toggleMessageReaction(message.id, reaction)} onCopy={() => void copyMessage(message)} onEdit={() => beginMessageEdit(message)} onDelete={() => deleteMessage(message)} onClose={() => setOpenDeletePanelMessageId(null)} />
                       ) : null}
                       {quotedMessage ? <div className="mb-2 max-w-full rounded-2xl border-l-[3px] border-current/60 bg-black/10 px-3 py-2 text-left opacity-75"><p className="text-[10px] font-semibold opacity-90">{getMessageAccountId(quotedMessage.sender_id) === activeAccount ? "You" : getMessageAccountId(quotedMessage.sender_id)}</p><p className="line-clamp-2 break-words text-xs opacity-90">{quotedMessage.attachment_path ? (/\.(jpe?g|png|webp)$/i.test(quotedMessage.attachment_path) ? "Photo" : "File attachment") : quotedBody}</p></div> : null}
                       {message.attachment_path ? (
                         <>
                           {/\.(jpe?g|png|webp)$/i.test(message.attachment_path)
-                            ? <MessageAttachmentImage path={message.attachment_path} canDelete={true} onDelete={() => deleteMessage(message)} onDoubleTap={() => void toggleHeartReaction(message.id)} />
+                            ? <MessageAttachmentImage path={message.attachment_path} canDelete={true} onDelete={() => deleteMessage(message)} onDoubleTap={() => void toggleMessageReaction(message.id, "heart")} />
                             : <MessageAttachmentFile path={message.attachment_path} />}
                           {message.attachment_expires_at && !/\.(jpe?g|png|webp)$/i.test(message.attachment_path) ? <p className="mt-1 text-[10px] opacity-75">File expires at {new Date(message.attachment_expires_at).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })} (2-hour limit)</p> : null}
                         </>
@@ -1750,21 +1754,17 @@ export function ShoeMessageApp() {
                       ) : null}
                       {messageReactions.length > 0 ? (
                         <div className="absolute bottom-[5px] right-[-3px] z-20 flex translate-y-1/2 items-center gap-1">
-                          <button
-                            type="button"
-                            aria-label={ownHeart ? "Remove heart reaction" : "Add heart reaction"}
-                            onClick={(event) => {
-                              event.stopPropagation();
-                              void toggleHeartReaction(message.id);
-                            }}
-                            className={`inline-flex min-h-[20px] min-w-[20px] items-center justify-center rounded-full border px-1 shadow-sm transition-colors ${ownHeart ? "border-rose-300 bg-rose-50 text-rose-600 dark:border-rose-900 dark:bg-rose-950/80 dark:text-rose-300" : "border-border bg-card text-muted-foreground"}`}
-                          >
-                            <Heart aria-hidden="true" className="size-2.5" fill={ownHeart ? "currentColor" : "none"} />
-                            {messageReactions.length > 1 ? <span className="ml-0.5 text-[9px] font-semibold">{messageReactions.length}</span> : null}
-                          </button>
-                          {isMutualHeart ? (
-                            <span className="inline-flex h-5 items-center rounded-sm border border-rose-300 bg-rose-50 px-1.5 text-[9px] font-bold tracking-wide text-rose-600 shadow-sm dark:border-rose-900 dark:bg-rose-950/90 dark:text-rose-300">BOTH</span>
-                          ) : null}
+                          {(["heart", "laugh", "like"] as const).map((reactionType) => {
+                            const matching = messageReactions.filter((reaction) => reaction.reaction === reactionType);
+                            if (matching.length === 0) return null;
+                            const own = matching.some((reaction) => reaction.sender_id === senderId);
+                            const icon = reactionType === "heart" ? <Heart aria-hidden="true" className="size-2.5" fill={own ? "currentColor" : "none"} /> : reactionType === "laugh" ? <span className="text-[11px] leading-none">😂</span> : <ThumbsUp aria-hidden="true" className="size-2.5" fill={own ? "currentColor" : "none"} />;
+                            const tone = reactionType === "heart" ? "text-rose-600 border-rose-300 bg-rose-50 dark:border-rose-900 dark:bg-rose-950/80 dark:text-rose-300" : reactionType === "laugh" ? "text-amber-600 border-amber-300 bg-amber-50 dark:border-amber-900 dark:bg-amber-950/80 dark:text-amber-300" : "text-blue-600 border-blue-300 bg-blue-50 dark:border-blue-900 dark:bg-blue-950/80 dark:text-blue-300";
+                            return <button key={reactionType} type="button" aria-label={`${own ? "Remove" : "Add"} ${reactionType} reaction`} onClick={(event) => { event.stopPropagation(); void toggleMessageReaction(message.id, reactionType); }} className={`inline-flex min-h-[20px] min-w-[20px] items-center justify-center rounded-full border px-1 shadow-sm transition-colors ${tone}`}>
+                              {icon}{matching.length > 1 ? <span className="ml-0.5 text-[9px] font-semibold">{matching.length}</span> : null}
+                            </button>;
+                          })}
+                          {isMutualHeart ? <span className="inline-flex h-5 items-center rounded-sm border border-rose-300 bg-rose-50 px-1.5 text-[9px] font-bold tracking-wide text-rose-600 shadow-sm dark:border-rose-900 dark:bg-rose-950/90 dark:text-rose-300">BOTH</span> : null}
                         </div>
                       ) : null}
                     </div>
