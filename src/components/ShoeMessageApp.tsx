@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ClipboardEvent, type DragEvent, type FormEvent } from "react";
-import { ArrowLeft, Check, Copy, Footprints, Heart, Settings as Gear, LoaderCircle, Paperclip, Send, Trash2, X, Plus, Camera, Image as ImageIcon, Mic, Smile, ThumbsUp, Square, Pencil } from "lucide-react";
+import { ArrowLeft, Check, Copy, Footprints, Heart, Settings as Gear, LoaderCircle, Paperclip, Send, Trash2, X, Plus, Camera, Image as ImageIcon, Mic, Smile, ThumbsUp, Square, Pencil, RefreshCw } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
@@ -72,12 +72,15 @@ function sortMessages(messages: ShoeMessageRow[]) {
 const REACTION_EVENT_PREFIX = "__SHOESHOE_REACTION__:";
 const EDIT_EVENT_PREFIX = "__SHOESHOE_EDIT__:";
 const REPLY_EVENT_PREFIX = "__SHOESHOE_REPLY__:";
+const NSFW_ATTACHMENT_PREFIX = "__SHOESHOE_NSFW__:";
 function parseReplyContent(content: string) {
-  if (!content.startsWith(REPLY_EVENT_PREFIX)) return { replyToId: null as string | null, body: content };
-  try { const parsed = JSON.parse(content.slice(REPLY_EVENT_PREFIX.length)) as { replyToId?: string; body?: string }; if (typeof parsed.replyToId === "string" && typeof parsed.body === "string") return { replyToId: parsed.replyToId, body: parsed.body }; } catch { /* malformed metadata */ }
-  return { replyToId: null, body: content };
+  const isNsfw = content.startsWith(NSFW_ATTACHMENT_PREFIX);
+  const normalized = isNsfw ? content.slice(NSFW_ATTACHMENT_PREFIX.length) : content;
+  if (!normalized.startsWith(REPLY_EVENT_PREFIX)) return { replyToId: null as string | null, body: normalized, isNsfw };
+  try { const parsed = JSON.parse(normalized.slice(REPLY_EVENT_PREFIX.length)) as { replyToId?: string; body?: string }; if (typeof parsed.replyToId === "string" && typeof parsed.body === "string") return { replyToId: parsed.replyToId, body: parsed.body, isNsfw }; } catch { /* malformed metadata */ }
+  return { replyToId: null, body: normalized, isNsfw };
 }
-function encodeReplyContent(body: string, replyToId: string | null) { return replyToId ? `${REPLY_EVENT_PREFIX}${JSON.stringify({ replyToId, body })}` : body; }
+function encodeReplyContent(body: string, replyToId: string | null, isNsfw = false) { const encoded = replyToId ? `${REPLY_EVENT_PREFIX}${JSON.stringify({ replyToId, body })}` : body; return isNsfw ? `${NSFW_ATTACHMENT_PREFIX}${encoded}` : encoded; }
 
 function parseEditEvent(message: ShoeMessageRow) {
   if (message.shoe_id !== null || message.attachment_path !== null || !message.content.startsWith(EDIT_EVENT_PREFIX)) return null;
@@ -184,8 +187,9 @@ function formatBytes(bytes: number) {
   return `${(bytes / (1024 * 1024 * 1024)).toFixed(2)} GB`;
 }
 
-function MessageAttachmentImage({ path, onDoubleTap }: { path: string; onDoubleTap: () => void }) {
+function MessageAttachmentImage({ path, onDoubleTap, isNsfw = false }: { path: string; onDoubleTap: () => void; isNsfw?: boolean }) {
   const [dialogOpen, setDialogOpen] = useState(false);
+  const [revealed, setRevealed] = useState(!isNsfw);
   const suppressNextClickRef = useRef(false);
   const lastTapRef = useRef<number | null>(null);
   const tapTimerRef = useRef<number | null>(null);
@@ -212,6 +216,7 @@ function MessageAttachmentImage({ path, onDoubleTap }: { path: string; onDoubleT
       suppressNextClickRef.current = false;
       return;
     }
+    if (isNsfw && !revealed) { setRevealed(true); return; }
     const now = Date.now();
     if (lastTapRef.current !== null && now - lastTapRef.current < 650) {
       if (tapTimerRef.current !== null) window.clearTimeout(tapTimerRef.current);
@@ -301,8 +306,9 @@ function MessageAttachmentImage({ path, onDoubleTap }: { path: string; onDoubleT
           height={480}
           loading="lazy"
           draggable={false}
-          className="max-h-72 max-w-full select-none rounded-sm object-contain"
+          className={`max-h-72 max-w-full select-none rounded-sm object-contain transition-[filter] duration-300 ${isNsfw && !revealed ? "blur-xl" : "blur-0"}`}
         />
+        {isNsfw && !revealed ? <span className="pointer-events-none absolute inset-0 grid place-items-center bg-black/25 text-xs font-semibold tracking-wider text-white">18+ · TAP TO REVEAL</span> : null}
       </button>
       <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
         <DialogContent className="grid max-h-[96dvh] w-[96vw] max-w-6xl place-items-center border-0 bg-black/95 p-2 text-white sm:rounded-md">
@@ -425,6 +431,7 @@ export function ShoeMessageApp() {
   const replySwipeRef = useRef<{ messageId: string; startX: number; startY: number; active: boolean; offset: number } | null>(null);
   const [replySwipe, setReplySwipe] = useState<{ messageId: string; offset: number } | null>(null);
   const [selectedImage, setSelectedImage] = useState<File | null>(null);
+  const [selectedImageIsNsfw, setSelectedImageIsNsfw] = useState(false);
   const [emojiPickerOpen, setEmojiPickerOpen] = useState(false);
   const [isRecording, setIsRecording] = useState(false);
   const [recordingError, setRecordingError] = useState("");
@@ -739,7 +746,7 @@ export function ShoeMessageApp() {
     previousScreenRef.current = screen;
   }, [messages, screen]);
 
-  async function insertMessage(content: string, shoeId: number | null, attachmentPath: string | null = null, replyToId: string | null = null) {
+  async function insertMessage(content: string, shoeId: number | null, attachmentPath: string | null = null, replyToId: string | null = null, isNsfw = false) {
     if (!senderId) {
       if (attachmentPath) setAttachmentError("The image was uploaded, but it could not be attached because your sender session is unavailable. Sign in again and retry.");
       return false;
@@ -748,7 +755,7 @@ export function ShoeMessageApp() {
     try {
       const { data, error } = await supabase
         .from("shoe_messages")
-        .insert({ content: encodeReplyContent(content, replyToId), shoe_id: shoeId, sender_id: senderId, attachment_path: attachmentPath, conversation_id: activeConversationId })
+        .insert({ content: encodeReplyContent(content, replyToId, isNsfw), shoe_id: shoeId, sender_id: senderId, attachment_path: attachmentPath, conversation_id: activeConversationId })
         .select("id, content, shoe_id, sender_id, created_at, attachment_path, attachment_expires_at, conversation_id")
         .single();
 
@@ -1208,7 +1215,7 @@ export function ShoeMessageApp() {
     }
 
     const fallbackContent = selectedImage?.type.startsWith("audio/") ? "Audio message" : selectedImage?.type.startsWith("image/") ? "Image attachment" : "File attachment";
-    const sent = await insertMessage(content || fallbackContent, null, attachmentPath, replyTargetId);
+    const sent = await insertMessage(content || fallbackContent, null, attachmentPath, replyTargetId, Boolean(selectedImage?.type.startsWith("image/") && selectedImageIsNsfw));
     setIsSending(false);
 
     if (sent) {
@@ -1216,6 +1223,7 @@ export function ShoeMessageApp() {
       setReplyTargetId(null);
       setEditingMessageId(null);
       setSelectedImage(null);
+      setSelectedImageIsNsfw(false);
       setUploadedImagePath(null);
       setAttachmentError("");
     } else if (selectedImage && !attachmentError) {
@@ -1701,7 +1709,7 @@ export function ShoeMessageApp() {
                       {message.attachment_path ? (
                         <>
                           {/\.(jpe?g|png|webp)$/i.test(message.attachment_path)
-                            ? <MessageAttachmentImage path={message.attachment_path} onDoubleTap={() => void toggleMessageReaction(message.id, "heart")} />
+                            ? <MessageAttachmentImage path={message.attachment_path} isNsfw={parsedReply.isNsfw} onDoubleTap={() => void toggleMessageReaction(message.id, "heart")} />
                             : <MessageAttachmentFile path={message.attachment_path} />}
                           {message.attachment_expires_at && !/\.(jpe?g|png|webp)$/i.test(message.attachment_path) ? <p className="mt-1 text-[10px] opacity-75">File expires at {new Date(message.attachment_expires_at).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })} (2-hour limit)</p> : null}
                         </>
@@ -1770,8 +1778,8 @@ export function ShoeMessageApp() {
             onDragOver={(event) => event.preventDefault()}
             onDrop={handleComposerDrop}
           >
-            <input ref={imageInputRef} type="file" accept="image/jpeg,image/png,image/webp" aria-label="Choose from gallery" className="sr-only" onChange={handleImageSelection} />
-            <input ref={cameraInputRef} type="file" accept="image/*" capture="environment" aria-label="Take a photo" className="sr-only" onChange={handleImageSelection} />
+            <input ref={imageInputRef} type="file" accept="image/jpeg,image/png,image/webp" aria-label="Choose from gallery" className="sr-only" onChange={(event) => { setSelectedImageIsNsfw(false); handleImageSelection(event); }} />
+            <input ref={cameraInputRef} type="file" accept="image/*" capture="environment" aria-label="Take a photo" className="sr-only" onChange={(event) => { setSelectedImageIsNsfw(false); handleImageSelection(event); }} />
             <input ref={fileInputRef} type="file" aria-label="Attach a file" className="sr-only" onChange={handleImageSelection} />
             {replyTargetId ? (() => { const target = visibleMessages.find((item) => item.id === replyTargetId); if (!target) return null; const targetBody = parseReplyContent(target.content).body; const targetPreview = target.attachment_path ? (/\.(jpe?g|png|webp)$/i.test(target.attachment_path) ? "Photo" : "File attachment") : targetBody; return <div className="flex items-center gap-2 rounded-2xl border border-white/10 bg-slate-800/90 px-3 py-2 text-white/80"><div className="min-w-0 flex-1 border-l-[3px] border-[#a9bbff]/80 pl-2 opacity-75"><p className="text-[10px] font-semibold">{getMessageAccountId(target.sender_id) === activeAccount ? "You" : getMessageAccountId(target.sender_id)}</p><p className="truncate text-xs">{targetPreview}</p></div><button type="button" aria-label="Cancel reply" onClick={() => setReplyTargetId(null)} className="grid size-7 shrink-0 place-items-center rounded-full text-white/70 hover:bg-white/10"><X className="size-4" /></button></div>; })() : null}
             {selectedImage ? (
@@ -1782,7 +1790,7 @@ export function ShoeMessageApp() {
                     alt="Selected image preview"
                     width={44}
                     height={44}
-                    className="size-11 shrink-0 rounded-full object-cover ring-1 ring-white/15"
+                    className={`size-11 shrink-0 rounded-full object-cover ring-1 ring-white/15 transition-[filter] duration-300 ${selectedImageIsNsfw ? "blur-md" : ""}`}
                   />
                 ) : (
                   <div className="grid size-11 shrink-0 place-items-center rounded-full bg-white/10 text-[#a9bbff]">
@@ -1793,22 +1801,17 @@ export function ShoeMessageApp() {
                   <p className="text-xs font-semibold">{selectedImage.type.startsWith("audio/") ? "Audio ready to send" : selectedImage.type.startsWith("image/") ? "Image ready to send" : "File ready to send"}</p>
                   <p className="truncate text-[11px] text-white/60">{selectedImage.name}</p>
                 </div>
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="sm"
-                  className="h-8 rounded-full px-2 text-xs text-[#a9bbff] hover:bg-white/10 hover:text-white"
-                  disabled={isSending}
-                  onClick={() => imageInputRef.current?.click()}
-                >
-                  Change
-                </Button>
+                <button type="button" aria-label="Change attachment" title="Change attachment" disabled={isSending} onClick={() => imageInputRef.current?.click()} className="grid size-8 shrink-0 place-items-center rounded-full text-[#a9bbff] transition-colors hover:bg-white/10 hover:text-white disabled:opacity-40">
+                  <RefreshCw aria-hidden="true" className="size-4" />
+                </button>
+                {selectedImage.type.startsWith("image/") ? <button type="button" aria-pressed={selectedImageIsNsfw} aria-label={selectedImageIsNsfw ? "Disable 18+ image warning" : "Mark image as 18+"} title="Mark as 18+ sensitive image" disabled={isSending} onClick={() => setSelectedImageIsNsfw((value) => !value)} className={`grid h-8 min-w-9 shrink-0 place-items-center rounded-full border px-2 text-[11px] font-bold transition-colors disabled:opacity-40 ${selectedImageIsNsfw ? "border-amber-400/60 bg-amber-400/15 text-amber-300" : "border-white/15 text-white/65 hover:bg-white/10 hover:text-white"}`}>+18</button> : null}
                 <button
                   type="button"
                   aria-label="Remove selected attachment"
                   disabled={isSending}
                   onClick={() => {
                     setSelectedImage(null);
+                    setSelectedImageIsNsfw(false);
                     setPreviewUrl(null);
                     setUploadedImagePath(null);
                     setAttachmentError("");
