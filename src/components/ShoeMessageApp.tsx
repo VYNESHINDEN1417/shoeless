@@ -1526,14 +1526,14 @@ export function ShoeMessageApp() {
       style={{ backgroundImage: "url(/80956773dc9a4189484608b8011aec7a.jpg)" }}
     >
       <div aria-hidden="true" className="pointer-events-none absolute inset-0 bg-background/55 backdrop-blur-[1px]" />
-      {openDeletePanelMessageId ? (
-        <button
-          type="button"
-          aria-label="Close message actions"
-          onClick={() => setOpenDeletePanelMessageId(null)}
-          className="absolute inset-0 z-20 cursor-default bg-black/10 backdrop-blur-[6px] transition-[backdrop-filter,background-color] duration-300 ease-out"
-        />
-      ) : null}
+      <button
+        type="button"
+        aria-label="Close message actions"
+        aria-hidden={!openDeletePanelMessageId}
+        tabIndex={openDeletePanelMessageId ? 0 : -1}
+        onClick={() => setOpenDeletePanelMessageId(null)}
+        className={`absolute inset-0 z-20 cursor-default transition-all duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] ${openDeletePanelMessageId ? "pointer-events-auto bg-black/10 opacity-100 backdrop-blur-[6px]" : "pointer-events-none bg-transparent opacity-0 backdrop-blur-0"}`}
+      />
       <div className="relative mx-auto flex h-full min-h-0 w-full max-w-3xl flex-col px-4 sm:px-7">
         <header className="relative flex h-10 shrink-0 items-center justify-between">
           <Button
