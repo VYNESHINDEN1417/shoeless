@@ -1769,8 +1769,10 @@ export function ShoeMessageApp() {
           opacity: openDeletePanelMessageId ? 1 : 0,
           backdropFilter: openDeletePanelMessageId ? "blur(6px)" : "none",
           WebkitBackdropFilter: openDeletePanelMessageId ? "blur(6px)" : "none",
-          // Remove blur immediately on close; only fade the dim overlay.
-          transition: "opacity 500ms cubic-bezier(0.22, 1, 0.36, 1), background-color 500ms cubic-bezier(0.22, 1, 0.36, 1)",
+          // Opening may animate; closing removes every overlay effect immediately.
+          transition: openDeletePanelMessageId
+            ? "opacity 180ms ease-out, background-color 180ms ease-out"
+            : "none",
         }}
       />
       <div className="relative mx-auto flex h-full min-h-0 w-full max-w-3xl flex-col px-4 sm:px-7">
