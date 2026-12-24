@@ -528,71 +528,59 @@ export function ShoeMessageApp() {
     const html = document.documentElement;
     const body = document.body;
     const previous = {
-      htmlOverflow: html.style.overflow,
-      htmlHeight: html.style.height,
-      htmlPosition: html.style.position,
-      htmlWidth: html.style.width,
-      htmlInset: html.style.inset,
-      htmlOverscroll: html.style.overscrollBehavior,
-      bodyOverflow: body.style.overflow,
-      bodyHeight: body.style.height,
-      bodyPosition: body.style.position,
-      bodyWidth: body.style.width,
-      bodyInset: body.style.inset,
-      bodyMargin: body.style.margin,
-      bodyOverscroll: body.style.overscrollBehavior,
+      htmlCssText: html.style.cssText,
+      bodyCssText: body.style.cssText,
     };
 
-    const stopTouchScroll = (event: TouchEvent) => event.preventDefault();
-    const stopWheelScroll = (event: WheelEvent) => event.preventDefault();
+    const stopPageMotion = (event: Event) => {
+      if (event.cancelable) event.preventDefault();
+    };
+    const keepViewportAtOrigin = () => {
+      if (window.scrollX !== 0 || window.scrollY !== 0) window.scrollTo(0, 0);
+    };
     const stopKeyboardScroll = (event: KeyboardEvent) => {
-      if (["ArrowUp", "ArrowDown", "PageUp", "PageDown", "Home", "End", " "].includes(event.key)) {
+      if (["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "PageUp", "PageDown", "Home", "End", " "].includes(event.key)) {
         event.preventDefault();
       }
     };
 
     html.classList.add("catalogue-scroll-locked");
     body.classList.add("catalogue-scroll-locked");
+    html.style.setProperty("position", "fixed", "important");
+    html.style.setProperty("inset", "0", "important");
+    html.style.setProperty("width", "100%", "important");
+    html.style.setProperty("height", "100%", "important");
+    html.style.setProperty("overflow", "hidden", "important");
+    html.style.setProperty("overscroll-behavior", "none", "important");
+    html.style.setProperty("touch-action", "none", "important");
+    body.style.setProperty("position", "fixed", "important");
+    body.style.setProperty("inset", "0", "important");
+    body.style.setProperty("width", "100%", "important");
+    body.style.setProperty("height", "100%", "important");
+    body.style.setProperty("max-height", "100%", "important");
+    body.style.setProperty("margin", "0", "important");
+    body.style.setProperty("overflow", "hidden", "important");
+    body.style.setProperty("overscroll-behavior", "none", "important");
+    body.style.setProperty("touch-action", "none", "important");
+    body.style.setProperty("-webkit-overflow-scrolling", "auto", "important");
 
-    html.style.overflow = "hidden";
-    html.style.height = "100%";
-    html.style.position = "fixed";
-    html.style.width = "100%";
-    html.style.inset = "0";
-    html.style.overscrollBehavior = "none";
-    body.style.overflow = "hidden";
-    body.style.height = "100%";
-    body.style.position = "fixed";
-    body.style.width = "100%";
-    body.style.inset = "0";
-    body.style.margin = "0";
-    body.style.overscrollBehavior = "none";
-
-    document.addEventListener("touchmove", stopTouchScroll, { passive: false, capture: true });
-    document.addEventListener("wheel", stopWheelScroll, { passive: false, capture: true });
+    document.addEventListener("touchmove", stopPageMotion, { capture: true, passive: false });
+    window.addEventListener("touchmove", stopPageMotion, { capture: true, passive: false });
+    document.addEventListener("wheel", stopPageMotion, { capture: true, passive: false });
     document.addEventListener("keydown", stopKeyboardScroll, true);
-
+    window.addEventListener("scroll", keepViewportAtOrigin, true);
     window.scrollTo(0, 0);
 
     return () => {
-      document.removeEventListener("touchmove", stopTouchScroll, true);
-      document.removeEventListener("wheel", stopWheelScroll, true);
+      document.removeEventListener("touchmove", stopPageMotion, true);
+      window.removeEventListener("touchmove", stopPageMotion, true);
+      document.removeEventListener("wheel", stopPageMotion, true);
       document.removeEventListener("keydown", stopKeyboardScroll, true);
+      window.removeEventListener("scroll", keepViewportAtOrigin, true);
       html.classList.remove("catalogue-scroll-locked");
       body.classList.remove("catalogue-scroll-locked");
-      html.style.overflow = previous.htmlOverflow;
-      html.style.height = previous.htmlHeight;
-      html.style.position = previous.htmlPosition;
-      html.style.width = previous.htmlWidth;
-      html.style.inset = previous.htmlInset;
-      html.style.overscrollBehavior = previous.htmlOverscroll;
-      body.style.overflow = previous.bodyOverflow;
-      body.style.height = previous.bodyHeight;
-      body.style.position = previous.bodyPosition;
-      body.style.width = previous.bodyWidth;
-      body.style.inset = previous.bodyInset;
-      body.style.margin = previous.bodyMargin;
-      body.style.overscrollBehavior = previous.bodyOverscroll;
+      html.style.cssText = previous.htmlCssText;
+      body.style.cssText = previous.bodyCssText;
     };
   }, [screen]);
   const [username, setUsername] = useState("");
