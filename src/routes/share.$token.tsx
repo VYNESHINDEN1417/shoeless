@@ -124,8 +124,8 @@ function SharedImagePage() {
           </div>
         ) : imageUrl ? (
           <>
-            <div className="flex min-h-0 min-w-0 w-full flex-1 items-center justify-center overflow-hidden">
-              <img src={imageUrl} alt="Shared image" className="block max-h-full max-w-full rounded-lg object-contain shadow-[0_10px_28px_rgba(15,23,42,0.38)]" draggable={false} />
+            <div className="flex min-h-0 min-w-0 w-full flex-1 items-center justify-center overflow-visible p-3">
+              <img src={imageUrl} alt="Shared image" className="block max-h-full max-w-full rounded-lg object-contain [filter:drop-shadow(0_8px_12px_rgba(15,23,42,0.22))_drop-shadow(0_18px_28px_rgba(15,23,42,0.16))]" draggable={false} />
             </div>
             <div aria-label="Image actions" className="flex w-full max-w-sm shrink-0 items-center justify-center gap-3 rounded-2xl border border-[#D7E8F8] bg-white p-3 shadow-sm">
               <a href={imageUrl} download={fileName} className="inline-flex min-h-11 flex-1 items-center justify-center gap-2 rounded-xl bg-slate-900 px-4 text-sm font-semibold text-white transition-colors hover:bg-slate-700">
