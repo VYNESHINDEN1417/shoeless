@@ -178,3 +178,20 @@ html.catalogue-scroll-locked #root {
 html.catalogue-scroll-locked body {
   margin: 0 !important;
 }
+
+/* Lock the actual document ancestors whenever the catalogue is mounted. */
+html:has(.catalogue-screen),
+body:has(.catalogue-screen) {
+  position: fixed !important;
+  inset: 0 !important;
+  width: 100% !important;
+  height: 100dvh !important;
+  min-height: 0 !important;
+  max-height: 100dvh !important;
+  overflow: clip !important;
+  overscroll-behavior: none !important;
+  touch-action: none !important;
+}
+body:has(.catalogue-screen) {
+  margin: 0 !important;
+}
