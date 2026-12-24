@@ -98,12 +98,14 @@ function parseReactionEvent(message: ShoeMessageRow) {
 }
 
 function getActiveReactions(messages: ShoeMessageRow[]) {
+  // A sender can have only one active reaction per message. The newest event
+  // replaces their previous choice, while an "un..." event clears it.
   const active = new Map<string, { message_id: string; sender_id: string; reaction: "heart" | "laugh" | "like" }>();
-  for (const message of messages) {
+  for (const message of sortMessages(messages)) {
     const event = parseReactionEvent(message);
     if (!event) continue;
     const reaction = event.action.replace(/^un/, "") as "heart" | "laugh" | "like";
-    const key = `${event.messageId}:${message.sender_id}:${reaction}`;
+    const key = `${event.messageId}:${message.sender_id}`;
     if (event.action.startsWith("un")) {
       active.delete(key);
     } else {
@@ -895,13 +897,15 @@ export function ShoeMessageApp() {
   }
 
   async function toggleMessageReaction(messageId: string, reactionType: "heart" | "laugh" | "like") {
-    const lockKey = `${messageId}:${reactionType}`;
+    // Lock per message so rapid taps cannot create competing reaction events.
+    const lockKey = messageId;
     if (!senderId || reactionLocksRef.current.has(lockKey)) return;
     reactionLocksRef.current.add(lockKey);
-    const alreadyReacted = getActiveReactions(messages).some(
-      (reaction) => reaction.message_id === messageId && reaction.sender_id === senderId && reaction.reaction === reactionType,
-    );
-    const action = alreadyReacted ? `un${reactionType}` : reactionType;
+    const currentReaction = getActiveReactions(messages).find(
+      (reaction) => reaction.message_id === messageId && reaction.sender_id === senderId,
+    )?.reaction;
+    // Tapping the active reaction removes it; choosing another replaces it.
+    const action = currentReaction === reactionType ? `un${reactionType}` : reactionType;
 
     try {
       const { data, error } = await supabase
@@ -917,12 +921,12 @@ export function ShoeMessageApp() {
         .single();
 
       if (error || !data) {
-        setConversationError("The heart reaction could not be updated. Please try again.");
+        setConversationError("The reaction could not be updated. Please try again.");
       } else {
         setMessages((current) => mergeMessages(current, [data]));
       }
     } catch {
-      setConversationError("The heart reaction could not be updated. Please try again.");
+      setConversationError("The reaction could not be updated. Please try again.");
     } finally {
       reactionLocksRef.current.delete(lockKey);
     }
