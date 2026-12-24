@@ -3,7 +3,8 @@ import { supabase } from "@/integrations/supabase/client";
 export const IMAGE_ATTACHMENT_BUCKET = "shoe-attachments";
 // Accept large camera photos and optimize them in-browser before Storage upload.
 export const MAX_IMAGE_BYTES = 200 * 1024 * 1024;
-export const MAX_PROCESSED_IMAGE_BYTES = 45 * 1024 * 1024;
+// Keep browser uploads small and resilient on mobile connections.
+export const MAX_PROCESSED_IMAGE_BYTES = 6 * 1024 * 1024;
 export const TEMPORARY_IMAGE_THRESHOLD_BYTES = 10 * 1024 * 1024;
 export const TEMPORARY_IMAGE_TTL_MS = 3 * 60 * 60 * 1000;
 
@@ -29,7 +30,7 @@ const passthroughProcessor: ImageAttachmentProcessor = {
   async prepareUpload(file) {
     const extension = EXTENSIONS[file.type];
     if (!extension) throw new Error("Choose a JPEG, PNG, or WebP image.");
-    if (file.size <= 10 * 1024 * 1024) {
+    if (file.size <= MAX_PROCESSED_IMAGE_BYTES) {
       return { body: file, contentType: file.type, extension };
     }
 
@@ -41,29 +42,33 @@ const passthroughProcessor: ImageAttachmentProcessor = {
     }
 
     try {
-      const scale = Math.min(1, 2560 / Math.max(bitmap.width, bitmap.height));
-      const canvas = document.createElement("canvas");
-      canvas.width = Math.max(1, Math.round(bitmap.width * scale));
-      canvas.height = Math.max(1, Math.round(bitmap.height * scale));
-      const context = canvas.getContext("2d");
+      const initialScale = Math.min(1, 1920 / Math.max(bitmap.width, bitmap.height));
+      const contextCanvas = document.createElement("canvas");
+      const context = contextCanvas.getContext("2d");
       if (!context) throw new Error("Your device could not prepare this photo for upload.");
-      context.fillStyle = "#fff";
-      context.fillRect(0, 0, canvas.width, canvas.height);
-      context.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
 
-      for (const quality of [0.86, 0.78, 0.68, 0.58, 0.48]) {
-        const body = await new Promise<Blob>((resolve, reject) => {
-          canvas.toBlob(
-            (blob) => blob ? resolve(blob) : reject(new Error("Photo compression failed.")),
-            "image/jpeg",
-            quality,
-          );
-        });
-        if (body.size <= MAX_PROCESSED_IMAGE_BYTES) {
-          return { body, contentType: "image/jpeg", extension: "jpg" };
+      for (const dimension of [1920, 1600, 1280, 1024]) {
+        const scale = Math.min(initialScale, dimension / Math.max(bitmap.width, bitmap.height));
+        contextCanvas.width = Math.max(1, Math.round(bitmap.width * scale));
+        contextCanvas.height = Math.max(1, Math.round(bitmap.height * scale));
+        context.fillStyle = "#fff";
+        context.fillRect(0, 0, contextCanvas.width, contextCanvas.height);
+        context.drawImage(bitmap, 0, 0, contextCanvas.width, contextCanvas.height);
+
+        for (const quality of [0.82, 0.72, 0.62, 0.52, 0.42, 0.32]) {
+          const body = await new Promise<Blob>((resolve, reject) => {
+            contextCanvas.toBlob(
+              (blob) => blob ? resolve(blob) : reject(new Error("Photo compression failed on this device.")),
+              "image/jpeg",
+              quality,
+            );
+          });
+          if (body.size <= MAX_PROCESSED_IMAGE_BYTES) {
+            return { body, contentType: "image/jpeg", extension: "jpg" };
+          }
         }
       }
-      throw new Error("This photo is still too large after compression. Try a smaller image.");
+      throw new Error("This photo could not be reduced below 6 MB on this device. Try a smaller image.");
     } finally {
       bitmap.close();
     }
@@ -106,7 +111,13 @@ export async function uploadImageAttachment(file: File) {
     .from(IMAGE_ATTACHMENT_BUCKET)
     .upload(uploadPath, prepared.body, { contentType: prepared.contentType, upsert: false });
 
-  if (error || !data) throw new Error(error?.message ?? "The image could not be uploaded.");
+  if (error || !data) {
+    const detail = error?.message ?? "The storage service returned no uploaded file path.";
+    if (/failed to fetch|networkerror|load failed/i.test(detail)) {
+      throw new Error("The upload connection was interrupted before Supabase Storage responded. This can happen with a weak connection or an upload that is too large for the current connection. The image was compressed to 6 MB or less; reconnect and retry.");
+    }
+    throw new Error(`Supabase Storage rejected the image upload: ${detail}`);
+  }
   if (!isTemporary) return data.path;
 
   // Move only after the upload succeeds. The timestamp in the final path marks
