@@ -494,16 +494,18 @@ function MessageDeletePanel({ position, isOwnMessage, showShareAction, canShareI
           {sharing ? <LoaderCircle className="size-[18px] animate-spin" /> : <Share2 className="size-[18px]" />}
         </button>
       ) : null}
-      <button type="button" aria-label="Delete message" title="Delete" disabled={deleting} className={`${iconButton} text-red-500 hover:bg-red-500/10`} onClick={async (event) => {
-        event.preventDefault(); event.stopPropagation();
-        if (deleting) return;
-        setDeleteError(""); setDeleting(true);
-        try { await onDelete(); onClose(); }
-        catch (error) { setDeleteError(error instanceof Error ? error.message : "Deletion failed. Check the conversation error for details."); }
-        finally { setDeleting(false); }
-      }}>
-        {deleting ? <LoaderCircle className="size-[18px] animate-spin" /> : <Trash2 className="size-[18px]" />}
-      </button>
+{isOwnMessage ? (
+        <button type="button" aria-label="Delete message" title="Delete" disabled={deleting} className={`${iconButton} text-red-500 hover:bg-red-500/10`} onClick={async (event) => {
+          event.preventDefault(); event.stopPropagation();
+          if (deleting) return;
+          setDeleteError(""); setDeleting(true);
+          try { await onDelete(); onClose(); }
+          catch (error) { setDeleteError(error instanceof Error ? error.message : "Deletion failed. Check the conversation error for details."); }
+          finally { setDeleting(false); }
+        }}>
+          {deleting ? <LoaderCircle className="size-[18px] animate-spin" /> : <Trash2 className="size-[18px]" />}
+        </button>
+      ) : null}
       {shareStatus ? <p role="status" className="absolute left-1/2 top-full mt-2 w-max -translate-x-1/2 rounded-md border border-border bg-background px-2.5 py-1.5 text-xs text-foreground shadow-lg">{shareStatus}</p> : null}
       {shareError ? <p role="alert" className="absolute left-1/2 top-full mt-2 w-64 -translate-x-1/2 rounded-md border border-destructive/40 bg-background p-2 text-left text-xs text-destructive shadow-lg">{shareError}</p> : null}
       {deleteError ? <p role="alert" className="absolute left-1/2 top-full mt-2 w-64 -translate-x-1/2 rounded-md border border-destructive/40 bg-background p-2 text-left text-xs text-destructive shadow-lg">{deleteError}</p> : null}
@@ -1046,6 +1048,8 @@ export function ShoeMessageApp() {
   }
 
   async function deleteMessage(message: ShoeMessageRow) {
+    const isOwnMessage = message.sender_id === senderId || message.sender_id === legacySenderId || getMessageAccountId(message.sender_id) === activeAccount;
+    if (!isOwnMessage) throw new Error("You can only delete your own messages.");
     setConversationError("");
     await completeMessageDeletion(message.id, message.attachment_path);
   }
