@@ -803,13 +803,13 @@ export function ShoeMessageApp() {
 
   async function updateMessage(messageId: string, content: string) {
     const original = messages.find((item) => item.id === messageId);
-    if (!original || original.sender_id !== senderId) throw new Error("You can only edit your own messages.");
+    if (!original || getMessageAccountId(original.sender_id) !== activeAccount) throw new Error("You can only edit your own messages.");
     const parsed = parseReplyContent(original.content);
     const { data, error } = await supabase
       .from("shoe_messages")
       .update({ content: encodeReplyContent(content, parsed.replyToId) })
       .eq("id", messageId)
-      .eq("sender_id", senderId)
+      .eq("sender_id", original.sender_id)
       .select("id, content, shoe_id, sender_id, created_at, attachment_path, attachment_expires_at, conversation_id")
       .maybeSingle();
     if (error || !data) throw error ?? new Error("The message could not be updated.");
@@ -818,7 +818,7 @@ export function ShoeMessageApp() {
   }
 
   function beginMessageEdit(message: ShoeMessageRow) {
-    if (message.sender_id !== senderId) return;
+    if (getMessageAccountId(message.sender_id) !== activeAccount) return;
     setReply(parseReplyContent(message.content).body);
     setEditingMessageId(message.id);
     setReplyTargetId(null);
