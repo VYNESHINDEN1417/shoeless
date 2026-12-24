@@ -187,7 +187,7 @@ function formatBytes(bytes: number) {
   return `${(bytes / (1024 * 1024 * 1024)).toFixed(2)} GB`;
 }
 
-function MessageAttachmentImage({ path, onDoubleTap, isNsfw = false }: { path: string; onDoubleTap: () => void; isNsfw?: boolean }) {
+function MessageAttachmentImage({ path, onDoubleTap, isNsfw = false, isOwnMessage = false }: { path: string; onDoubleTap: () => void; isNsfw?: boolean; isOwnMessage?: boolean }) {
   const [dialogOpen, setDialogOpen] = useState(false);
   const [revealed, setRevealed] = useState(!isNsfw);
   const [revealTapCount, setRevealTapCount] = useState(0);
@@ -315,7 +315,7 @@ function MessageAttachmentImage({ path, onDoubleTap, isNsfw = false }: { path: s
         type="button"
         aria-label="Open image full screen or double-tap to heart"
         onClick={handleImageTap}
-        className="block max-w-full touch-manipulation cursor-zoom-in overflow-hidden rounded-sm focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
+        className={`block max-w-full touch-manipulation cursor-zoom-in overflow-hidden focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring ${isOwnMessage ? "rounded-lg border-2 border-black" : "rounded-sm"}`}
       >
         <img
           src={imageUrl}
@@ -1708,7 +1708,7 @@ export function ShoeMessageApp() {
                     ) : null}
                     <div
                       style={{ touchAction: "pan-y", userSelect: "none", WebkitUserSelect: "none", WebkitTouchCallout: "none", transform: `translateX(${replySwipe?.messageId === message.id ? replySwipe.offset : 0}px) scale(${replySwipe?.messageId === message.id && Math.abs(replySwipe.offset) > 8 ? 1 - Math.abs(replySwipe.offset) / 1800 : 1})`, transition: replySwipe?.messageId === message.id ? "none" : "transform 180ms cubic-bezier(.2,.8,.2,1)" }}
-                      className={`relative touch-pan-y select-none [&_*]:select-none [&_*]:[-webkit-touch-callout:none] rounded-3xl px-3 py-2.5 ${isOwnMessage ? `${bubbleTailClass} bg-blue-600 text-white` : `${continuesSequence ? continuesIntoNext ? "rounded-tl-md rounded-bl-md" : "rounded-tl-md" : "rounded-bl-md"} bg-slate-100 text-slate-800 dark:bg-slate-200 dark:text-slate-900`}`}
+                      className={`relative touch-pan-y select-none [&_*]:select-none [&_*]:[-webkit-touch-callout:none] ${isImageOnlyMessage && isOwnMessage ? "rounded-none bg-transparent p-0 text-white" : `rounded-3xl px-3 py-2.5 ${isOwnMessage ? `${bubbleTailClass} bg-blue-600 text-white` : `${continuesSequence ? continuesIntoNext ? "rounded-tl-md rounded-bl-md" : "rounded-tl-md" : "rounded-bl-md"} bg-slate-100 text-slate-800 dark:bg-slate-200 dark:text-slate-900`}`}`}
                       onPointerDown={(event) => { startReplySwipe(message.id, isOwnMessage, event); startMessageLongPress(message.id, event); }}
                       onPointerMove={(event) => moveReplySwipe(message.id, isOwnMessage, event)}
                       onPointerUp={() => endReplySwipe(message.id)}
@@ -1728,7 +1728,7 @@ export function ShoeMessageApp() {
                       {message.attachment_path ? (
                         <>
                           {/\.(jpe?g|png|webp)$/i.test(message.attachment_path)
-                            ? <MessageAttachmentImage path={message.attachment_path} isNsfw={parsedReply.isNsfw} onDoubleTap={() => void toggleMessageReaction(message.id, "heart")} />
+                            ? <MessageAttachmentImage path={message.attachment_path} isNsfw={parsedReply.isNsfw} isOwnMessage={isOwnMessage} onDoubleTap={() => void toggleMessageReaction(message.id, "heart")} />
                             : <MessageAttachmentFile path={message.attachment_path} />}
                           {message.attachment_expires_at && !/\.(jpe?g|png|webp)$/i.test(message.attachment_path) ? <p className="mt-1 text-[10px] opacity-75">File expires at {new Date(message.attachment_expires_at).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })} (2-hour limit)</p> : null}
                         </>
