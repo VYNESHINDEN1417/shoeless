@@ -98,21 +98,30 @@ function parseReactionEvent(message: ShoeMessageRow) {
 }
 
 function getActiveReactions(messages: ShoeMessageRow[]) {
-  // A sender can have only one active reaction per message. The newest event
-  // replaces their previous choice, while an "un..." event clears it.
-  const active = new Map<string, { message_id: string; sender_id: string; reaction: "heart" | "laugh" | "like" }>();
-  for (const message of sortMessages(messages)) {
+  // Each sender has one current choice per message, and each message displays
+  // only the reaction type chosen most recently by either participant.
+  type ActiveReaction = { message_id: string; sender_id: string; reaction: "heart" | "laugh" | "like"; order: number };
+  const active = new Map<string, ActiveReaction>();
+  sortMessages(messages).forEach((message, order) => {
     const event = parseReactionEvent(message);
-    if (!event) continue;
+    if (!event) return;
     const reaction = event.action.replace(/^un/, "") as "heart" | "laugh" | "like";
     const key = `${event.messageId}:${message.sender_id}`;
     if (event.action.startsWith("un")) {
       active.delete(key);
     } else {
-      active.set(key, { message_id: event.messageId, sender_id: message.sender_id, reaction });
+      active.set(key, { message_id: event.messageId, sender_id: message.sender_id, reaction, order });
     }
+  });
+
+  const latestTypeByMessage = new Map<string, ActiveReaction>();
+  for (const reaction of active.values()) {
+    const latest = latestTypeByMessage.get(reaction.message_id);
+    if (!latest || reaction.order > latest.order) latestTypeByMessage.set(reaction.message_id, reaction);
   }
-  return Array.from(active.values());
+  return Array.from(active.values())
+    .filter((reaction) => reaction.reaction === latestTypeByMessage.get(reaction.message_id)?.reaction)
+    .map(({ order: _order, ...reaction }) => reaction);
 }
 
 function mergeMessages(existing: ShoeMessageRow[], incoming: ShoeMessageRow[]) {
