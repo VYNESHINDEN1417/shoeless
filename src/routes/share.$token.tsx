@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
-import { createFileRoute, Link } from "@tanstack/react-router";
-import { ArrowLeft, Download, ExternalLink, ImageOff, LoaderCircle } from "lucide-react";
+import { createFileRoute } from "@tanstack/react-router";
+import { Download, ExternalLink, ImageOff, LoaderCircle } from "lucide-react";
 
 import { supabase } from "@/integrations/supabase/client";
 
@@ -102,12 +102,8 @@ function SharedImagePage() {
 
   return (
     <main className="fixed inset-0 flex h-[100dvh] w-screen flex-col overflow-hidden overscroll-none bg-[#EAF4FF] text-slate-900">
-      <header className="flex h-14 shrink-0 items-center justify-between border-b border-[#D7E8F8] px-3">
-        <Link to="/" className="inline-flex size-10 items-center justify-center rounded-full text-slate-700 transition-colors hover:bg-[#DCEEFF]" aria-label="Go to Shoeless">
-          <ArrowLeft className="size-5" />
-        </Link>
+      <header className="flex h-14 shrink-0 items-center justify-center border-b border-[#D7E8F8] px-3">
         <span className="text-sm font-semibold">Shared image</span>
-        <span className="size-10" />
       </header>
 
       <section className="flex min-h-0 min-w-0 flex-1 flex-col items-center justify-center gap-3 overflow-visible px-4 py-4">
