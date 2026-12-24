@@ -541,7 +541,7 @@ export function ShoeMessageApp() {
     }
 
     if (!spotlightMessageId) return;
-    const timeout = window.setTimeout(() => setSpotlightMessageId(null), 550);
+    const timeout = window.setTimeout(() => setSpotlightMessageId(null), 0);
     return () => window.clearTimeout(timeout);
   }, [openDeletePanelMessageId, spotlightMessageId]);
 
@@ -1890,7 +1890,7 @@ export function ShoeMessageApp() {
                     <div
                       style={{ width: "fit-content", maxWidth: "100%", touchAction: "pan-y", userSelect: "none", WebkitUserSelect: "none", WebkitTouchCallout: "none", transform: "translate3d(0, 0, 0)", transition: "transform 160ms cubic-bezier(.2,.8,.2,1)", ...(isOwnMessage && isImageOnlyMessage ? { display: "flex", justifyContent: "flex-end", marginLeft: "auto", marginRight: 0 } : {}) }}
                       data-message-action-target={openDeletePanelMessageId === message.id ? "true" : undefined}
-                      className={`relative touch-pan-y select-none [&_*]:select-none [&_*]:[-webkit-touch-callout:none] ${spotlightMessageId === message.id ? "shadow-[0_6px_18px_rgba(0,0,0,0.26)]" : ""} ${isImageOnlyMessage ? (isOwnMessage ? "ml-auto w-fit max-w-full rounded-none bg-transparent p-0 text-white" : "mr-auto w-fit max-w-full rounded-none bg-transparent p-0 text-white") : `rounded-3xl px-3 py-2.5 ${isOwnMessage ? `${bubbleTailClass} bg-blue-600 text-white` : `${continuesSequence ? continuesIntoNext ? "rounded-tl-md rounded-bl-md" : "rounded-tl-md" : "rounded-bl-md"} bg-slate-100 text-slate-800 dark:bg-slate-200 dark:text-slate-900`}`}`}
+                      className={`relative touch-pan-y select-none shadow-none transition-shadow duration-200 ease-out [&_*]:select-none [&_*]:[-webkit-touch-callout:none] ${spotlightMessageId === message.id ? "shadow-[0_6px_18px_rgba(0,0,0,0.26)]" : ""} ${isImageOnlyMessage ? (isOwnMessage ? "ml-auto w-fit max-w-full rounded-none bg-transparent p-0 text-white" : "mr-auto w-fit max-w-full rounded-none bg-transparent p-0 text-white") : `rounded-3xl px-3 py-2.5 ${isOwnMessage ? `${bubbleTailClass} bg-blue-600 text-white` : `${continuesSequence ? continuesIntoNext ? "rounded-tl-md rounded-bl-md" : "rounded-tl-md" : "rounded-bl-md"} bg-slate-100 text-slate-800 dark:bg-slate-200 dark:text-slate-900`}`}`}
                       onPointerDown={(event) => { if (isDeletedMessage) return; if (isImageOnlyMessage && !(event.target instanceof Element && event.target.closest("[data-message-image-hitbox]"))) return; startReplySwipe(message.id, isOwnMessage, event); startMessageLongPress(message.id, isOwnMessage, event); }}
                       onPointerMove={(event) => { if (!isDeletedMessage) moveReplySwipe(message.id, isOwnMessage, event); }}
                       onPointerUp={(event) => { if (!isDeletedMessage) endReplySwipe(message.id, event); }}
