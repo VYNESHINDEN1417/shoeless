@@ -387,25 +387,38 @@ function MessageAttachmentImage({ path, onDoubleTap, onExpire, isNsfw = false, i
         {isNsfw ? <span className="pointer-events-none absolute bottom-2 left-1/2 -translate-x-1/2 rounded-full bg-black/80 px-2.5 py-1 text-[10px] font-semibold tabular-nums tracking-wide text-white shadow">{nsfwRemainingMs <= 0 ? "EXPIRED" : `EXPIRES IN ${nsfwCountdown}`}</span> : null}
       </button>
       <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
-        <DialogContent className="!fixed !inset-0 !left-0 !top-0 !z-[100] !h-[100dvh] !w-screen !max-w-none !translate-x-0 !translate-y-0 !rounded-none !border-0 !bg-black !p-0 text-white [&>button]:right-4 [&>button]:top-4 [&>button]:z-[102] [&>button]:rounded-full [&>button]:bg-white/10 [&>button]:p-2 [&>button]:text-white [&>button]:opacity-100 [&>button]:hover:bg-white/20">
+        <DialogContent className="!fixed !inset-0 !left-0 !top-0 !z-[100] !h-[100dvh] !w-screen !max-w-none !translate-x-0 !translate-y-0 !rounded-none !border-0 !bg-black !p-0 text-white [&>button]:hidden">
           <DialogTitle className="sr-only">Full-screen image viewer</DialogTitle>
-          <div className="relative flex h-full w-full items-center justify-center bg-black">
-            <img
-              src={fullImageUrl ?? imageUrl}
-              alt="Full-size image attachment"
-              className="max-h-full max-w-full select-none object-contain"
-              draggable={false}
-            />
-            <a
-              href={fullImageUrl ?? imageUrl}
-              download={path.split("/").pop() || "shoeshoe-image"}
-              aria-label="Download image"
-              title="Download image"
-              onClick={(event) => event.stopPropagation()}
-              className="absolute right-16 top-4 z-[102] inline-flex size-10 items-center justify-center rounded-full bg-white/10 text-white shadow-lg backdrop-blur-sm transition-colors hover:bg-white/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
-            >
-              <Download aria-hidden="true" className="size-5" />
-            </a>
+          <div className="flex h-full w-full flex-col bg-black">
+            <div className="z-[102] flex h-14 w-full shrink-0 items-center justify-between bg-black px-3 shadow-md">
+              <button
+                type="button"
+                aria-label="Back to conversation"
+                title="Back"
+                onClick={() => setDialogOpen(false)}
+                className="inline-flex size-10 items-center justify-center rounded-full text-white transition-colors hover:bg-white/15 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
+              >
+                <ArrowLeft aria-hidden="true" className="size-6" />
+              </button>
+              <a
+                href={fullImageUrl ?? imageUrl}
+                download={path.split("/").pop() || "shoeshoe-image"}
+                aria-label="Download image"
+                title="Download image"
+                onClick={(event) => event.stopPropagation()}
+                className="inline-flex size-10 items-center justify-center rounded-full text-white transition-colors hover:bg-white/15 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
+              >
+                <Download aria-hidden="true" className="size-5" />
+              </a>
+            </div>
+            <div className="flex min-h-0 flex-1 items-center justify-center overflow-hidden bg-black">
+              <img
+                src={fullImageUrl ?? imageUrl}
+                alt="Full-size image attachment"
+                className="max-h-full max-w-full select-none object-contain"
+                draggable={false}
+              />
+            </div>
           </div>
         </DialogContent>
       </Dialog>
