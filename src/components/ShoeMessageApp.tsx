@@ -375,7 +375,7 @@ function MessageAttachmentImage({ path, onDoubleTap, onExpire, isNsfw = false, i
   }
 
   return (
-    <div style={isOwnMessage ? { marginLeft: "auto", marginRight: 0, alignSelf: "flex-end", justifyContent: "flex-end" } : { marginRight: "auto", marginLeft: 0, alignSelf: "flex-start", justifyContent: "flex-start" }} className={`relative my-2 flex w-fit max-w-full ${isOwnMessage ? "ml-auto justify-end" : "mr-auto justify-start"}`}>
+    <div style={isOwnMessage ? { marginLeft: "auto", marginRight: 0, alignSelf: "flex-end", justifyContent: "flex-end", flex: "0 0 auto" } : { marginRight: "auto", marginLeft: 0, alignSelf: "flex-start", justifyContent: "flex-start" }} className={`relative my-2 flex w-fit max-w-full ${isOwnMessage ? "ml-auto justify-end" : "mr-auto justify-start}`}>
       <button
         type="button"
         aria-label="Open image full screen or double-tap to heart"
@@ -1845,11 +1845,11 @@ export function ShoeMessageApp() {
                     <span aria-hidden="true" className="size-9 shrink-0" />
                   ) : null}
                   <div
-                    style={isOwnMessage && isImageOnlyMessage ? { marginLeft: "auto", marginRight: 0, alignSelf: "flex-end", alignItems: "flex-end", textAlign: "right" } : undefined}
-                    className={`${isOwnMessage && isImageOnlyMessage ? "flex w-fit max-w-[82%] flex-col items-end text-right" : "max-w-[82%]"} ${!isOwnMessage ? "mr-auto" : ""}`}>
+                    style={isOwnMessage && isImageOnlyMessage ? { width: "82%", maxWidth: "82%", marginLeft: "auto", marginRight: 0, display: "flex", flexDirection: "column", alignItems: "flex-end", textAlign: "right" } : undefined}
+                    className={`${isOwnMessage && isImageOnlyMessage ? "flex max-w-[82%] flex-col items-end text-right" : "max-w-[82%]"} ${!isOwnMessage ? "mr-auto" : ""}`}>
 
                     <div
-                      style={{ touchAction: "pan-y", userSelect: "none", WebkitUserSelect: "none", WebkitTouchCallout: "none", transform: "translate3d(0, 0, 0)", transition: "transform 160ms cubic-bezier(.2,.8,.2,1)", ...(isOwnMessage && isImageOnlyMessage ? { marginLeft: "auto", marginRight: 0, alignSelf: "flex-end" } : {}) }}
+                      style={{ touchAction: "pan-y", userSelect: "none", WebkitUserSelect: "none", WebkitTouchCallout: "none", transform: "translate3d(0, 0, 0)", transition: "transform 160ms cubic-bezier(.2,.8,.2,1)", ...(isOwnMessage && isImageOnlyMessage ? { width: "100%", display: "flex", justifyContent: "flex-end", marginLeft: "auto", marginRight: 0 } : {}) }}
                       className={`relative touch-pan-y select-none [&_*]:select-none [&_*]:[-webkit-touch-callout:none] ${isImageOnlyMessage ? (isOwnMessage ? "ml-auto w-fit max-w-full rounded-none bg-transparent p-0 text-white" : "mr-auto w-fit max-w-full rounded-none bg-transparent p-0 text-white") : `rounded-3xl px-3 py-2.5 ${isOwnMessage ? `${bubbleTailClass} bg-blue-600 text-white` : `${continuesSequence ? continuesIntoNext ? "rounded-tl-md rounded-bl-md" : "rounded-tl-md" : "rounded-bl-md"} bg-slate-100 text-slate-800 dark:bg-slate-200 dark:text-slate-900`}`}`}
                       onPointerDown={(event) => { if (isDeletedMessage) return; if (isImageOnlyMessage && !(event.target instanceof Element && event.target.closest("[data-message-image-hitbox]"))) return; startReplySwipe(message.id, isOwnMessage, event); startMessageLongPress(message.id, event); }}
                       onPointerMove={(event) => { if (!isDeletedMessage) moveReplySwipe(message.id, isOwnMessage, event); }}
