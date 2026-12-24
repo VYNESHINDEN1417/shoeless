@@ -79,13 +79,52 @@ jobs:
           const expired = [...expiredFinal, ...expiredStaging];
           if (expired.length === 0) {
             console.log("No expired temporary images.");
-            process.exit(0);
+          } else {
+            for (let index = 0; index < expired.length; index += 100) {
+              const batch = expired.slice(index, index + 100);
+              const { data, error } = await supabase.storage.from(bucket).remove(batch);
+              if (error) throw error;
+              console.log(`Deleted ${data?.length ?? batch.length} expired temporary image(s).`);
+            }
           }
 
-          for (let index = 0; index < expired.length; index += 100) {
-            const batch = expired.slice(index, index + 100);
-            const { data, error } = await supabase.storage.from(bucket).remove(batch);
+          // +18 images expire ten minutes after their server-created message timestamp.
+          const nsfwCutoff = new Date(Date.now() - 10 * 60 * 1000).toISOString();
+          const expiredNsfw = [];
+          for (let offset = 0; ; offset += 500) {
+            const { data, error } = await supabase
+              .from("shoe_messages")
+              .select("id, content, attachment_path")
+              .not("attachment_path", "is", null)
+              .like("content", "%SHOESHOE_NSFW%")
+              .lt("created_at", nsfwCutoff)
+              .order("created_at", { ascending: true })
+              .range(offset, offset + 499);
             if (error) throw error;
-            console.log(`Deleted ${data?.length ?? batch.length} expired image(s).`);
+            const matches = (data ?? []).filter((row) =>
+              row.content.startsWith("__SHOESHOE_NSFW__:") &&
+              typeof row.attachment_path === "string" &&
+              /\.(jpg|jpeg|png|webp)$/i.test(row.attachment_path)
+            );
+            expiredNsfw.push(...matches);
+            if (!data || data.length < 500) break;
           }
+
+          for (let index = 0; index < expiredNsfw.length; index += 100) {
+            const batch = expiredNsfw.slice(index, index + 100);
+            const paths = batch.map((row) => row.attachment_path);
+            const { error: storageError } = await supabase.storage.from(bucket).remove(paths);
+            if (storageError) throw storageError;
+
+            const ids = batch.map((row) => row.id);
+            const { data: deletedRows, error: databaseError } = await supabase
+              .from("shoe_messages")
+              .delete()
+              .in("id", ids)
+              .select("id");
+            if (databaseError) throw databaseError;
+            console.log(`Permanently deleted ${deletedRows?.length ?? ids.length} expired +18 image message(s) and Storage object(s).`);
+          }
+
+          if (expiredNsfw.length === 0) console.log("No expired +18 image messages.");
           NODE
