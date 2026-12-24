@@ -405,7 +405,19 @@ export function ShoeMessageApp() {
   const messageLongPressTimerRef = useRef<number | null>(null);
   const suppressMessageClickRef = useRef(false);
   const [openDeletePanelMessageId, setOpenDeletePanelMessageId] = useState<string | null>(null);
+  const [spotlightMessageId, setSpotlightMessageId] = useState<string | null>(null);
   const [deletePanelAbove, setDeletePanelAbove] = useState(false);
+
+  useEffect(() => {
+    if (openDeletePanelMessageId) {
+      setSpotlightMessageId(openDeletePanelMessageId);
+      return;
+    }
+
+    if (!spotlightMessageId) return;
+    const timeout = window.setTimeout(() => setSpotlightMessageId(null), 550);
+    return () => window.clearTimeout(timeout);
+  }, [openDeletePanelMessageId, spotlightMessageId]);
   const reactionLocksRef = useRef<Set<string>>(new Set());
   const [reply, setReply] = useState("");
   const [editingMessageId, setEditingMessageId] = useState<string | null>(null);
@@ -1636,7 +1648,7 @@ export function ShoeMessageApp() {
                     </div>
                   ) : null}
                   <article
-                  className={`relative flex w-full items-end gap-2 ${openDeletePanelMessageId === message.id ? "z-30" : ""} ${isOwnMessage ? "justify-end" : "justify-start"}`}
+                  className={`relative flex w-full items-end gap-2 ${spotlightMessageId === message.id ? "z-30" : ""} ${isOwnMessage ? "justify-end" : "justify-start"}`}
                 >
                   {showReceivedAvatar ? (
                     <img
