@@ -187,8 +187,12 @@ function formatBytes(bytes: number) {
   return `${(bytes / (1024 * 1024 * 1024)).toFixed(2)} GB`;
 }
 
-function MessageAttachmentImage({ path, onDoubleTap, isNsfw = false, isOwnMessage = false }: { path: string; onDoubleTap: () => void; isNsfw?: boolean; isOwnMessage?: boolean }) {
+function MessageAttachmentImage({ path, onDoubleTap, isNsfw = false, isOwnMessage = false, createdAt }: { path: string; onDoubleTap: () => void; isNsfw?: boolean; isOwnMessage?: boolean; createdAt: string }) {
   const [dialogOpen, setDialogOpen] = useState(false);
+  const [now, setNow] = useState(() => Date.now());
+  const nsfwExpiresAt = new Date(createdAt).getTime() + 10 * 60 * 1000;
+  const nsfwRemainingMs = Math.max(0, nsfwExpiresAt - now);
+  const nsfwCountdown = `${String(Math.floor(nsfwRemainingMs / 60000)).padStart(2, "0")}:${String(Math.floor((nsfwRemainingMs % 60000) / 1000)).padStart(2, "0")}`;
   const [revealed, setRevealed] = useState(!isNsfw);
   const [revealTapCount, setRevealTapCount] = useState(0);
   const revealTapTimerRef = useRef<number | null>(null);
@@ -200,6 +204,21 @@ function MessageAttachmentImage({ path, onDoubleTap, isNsfw = false, isOwnMessag
     if (tapTimerRef.current !== null) window.clearTimeout(tapTimerRef.current);
     if (revealTapTimerRef.current !== null) window.clearTimeout(revealTapTimerRef.current);
   }, []);
+
+  useEffect(() => {
+    if (!isNsfw) return;
+    const countdown = window.setInterval(() => setNow(Date.now()), 1000);
+    return () => window.clearInterval(countdown);
+  }, [isNsfw]);
+
+  useEffect(() => {
+    if (!isNsfw || nsfwRemainingMs > 0) return;
+    setExpired(true);
+    setImageUrl(null);
+    setDialogOpen(false);
+    lastTapRef.current = null;
+    if (tapTimerRef.current !== null) window.clearTimeout(tapTimerRef.current);
+  }, [isNsfw, nsfwRemainingMs]);
 
   useEffect(() => {
     if (!path.startsWith("temporary/")) return;
@@ -263,7 +282,7 @@ function MessageAttachmentImage({ path, onDoubleTap, isNsfw = false, isOwnMessag
     setLoading(true);
     setUnavailable(false);
     setExpired(false);
-    if (isTemporaryImageExpired(path)) {
+    if ((isNsfw && Date.now() >= nsfwExpiresAt) || isTemporaryImageExpired(path)) {
       setExpired(true);
       setLoading(false);
       return () => { active = false; };
@@ -287,9 +306,9 @@ function MessageAttachmentImage({ path, onDoubleTap, isNsfw = false, isOwnMessag
       active = false;
       if (objectUrl) URL.revokeObjectURL(objectUrl);
     };
-  }, [path]);
+  }, [path, isNsfw, nsfwExpiresAt]);
 
-  if (loading) {
+  if (loading && !(isNsfw && nsfwRemainingMs <= 0)) {
     return (
       <div role="status" className="my-2 flex h-36 w-56 items-center justify-center rounded-sm bg-background/40 text-xs">
         Loading image…
@@ -297,8 +316,8 @@ function MessageAttachmentImage({ path, onDoubleTap, isNsfw = false, isOwnMessag
     );
   }
 
-  if (expired) {
-    return <p className="my-2 rounded-sm border border-border/60 px-3 py-4 text-xs text-muted-foreground">Photo expired.</p>;
+  if (expired || (isNsfw && nsfwRemainingMs <= 0)) {
+    return <p className="my-2 rounded-sm border border-border/60 px-3 py-4 text-xs text-muted-foreground">18+ image expired and is being permanently deleted.</p>;
   }
 
   if (unavailable || !imageUrl) {
@@ -328,6 +347,7 @@ function MessageAttachmentImage({ path, onDoubleTap, isNsfw = false, isOwnMessag
           className="max-h-72 max-w-full select-none rounded-sm object-contain transition-[filter] duration-300"
         />
         {isNsfw && !revealed ? <span className="pointer-events-none absolute inset-0 grid place-items-center bg-black/25 text-xs font-semibold tracking-wider text-white">{revealTapCount > 0 ? `18+ · TAP ${revealTapCount}/3` : "18+ · TAP 3 TIMES TO REVEAL"}</span> : null}
+        {isNsfw ? <span className="pointer-events-none absolute bottom-2 left-1/2 -translate-x-1/2 rounded-full bg-black/80 px-2.5 py-1 text-[10px] font-semibold tabular-nums tracking-wide text-white shadow">{nsfwRemainingMs <= 0 ? "EXPIRED" : `EXPIRES IN ${nsfwCountdown}`}</span> : null}
       </button>
       <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
         <DialogContent className="grid max-h-[96dvh] w-[96vw] max-w-6xl place-items-center border-0 bg-black/95 p-2 text-white sm:rounded-md">
@@ -1732,7 +1752,7 @@ export function ShoeMessageApp() {
                       {message.attachment_path ? (
                         <>
                           {/\.(jpe?g|png|webp)$/i.test(message.attachment_path)
-                            ? <MessageAttachmentImage path={message.attachment_path} isNsfw={parsedReply.isNsfw} isOwnMessage={isOwnMessage} onDoubleTap={() => void toggleMessageReaction(message.id, "heart")} />
+                            ? <MessageAttachmentImage path={message.attachment_path} isNsfw={parsedReply.isNsfw} isOwnMessage={isOwnMessage} createdAt={message.created_at} onDoubleTap={() => void toggleMessageReaction(message.id, "heart")} />
                             : <MessageAttachmentFile path={message.attachment_path} />}
                           {message.attachment_expires_at && !/\.(jpe?g|png|webp)$/i.test(message.attachment_path) ? <p className="mt-1 text-[10px] opacity-75">File expires at {new Date(message.attachment_expires_at).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })} (2-hour limit)</p> : null}
                         </>
