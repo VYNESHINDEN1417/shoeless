@@ -551,6 +551,9 @@ export function ShoeMessageApp() {
       }
     };
 
+    html.classList.add("catalogue-scroll-locked");
+    body.classList.add("catalogue-scroll-locked");
+
     html.style.overflow = "hidden";
     html.style.height = "100%";
     html.style.position = "fixed";
@@ -575,6 +578,8 @@ export function ShoeMessageApp() {
       document.removeEventListener("touchmove", stopTouchScroll, true);
       document.removeEventListener("wheel", stopWheelScroll, true);
       document.removeEventListener("keydown", stopKeyboardScroll, true);
+      html.classList.remove("catalogue-scroll-locked");
+      body.classList.remove("catalogue-scroll-locked");
       html.style.overflow = previous.htmlOverflow;
       html.style.height = previous.htmlHeight;
       html.style.position = previous.htmlPosition;
