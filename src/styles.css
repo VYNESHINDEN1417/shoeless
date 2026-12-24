@@ -195,3 +195,40 @@ body:has(.catalogue-screen) {
 body:has(.catalogue-screen) {
   margin: 0 !important;
 }
+
+/* Catalogue hard lock: no document, overscroll, or nested touch-pan surface. */
+html.catalogue-scroll-locked,
+body.catalogue-scroll-locked {
+  position: fixed !important;
+  inset: 0 !important;
+  display: block !important;
+  width: 100% !important;
+  height: 100% !important;
+  min-height: 0 !important;
+  max-height: 100% !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  overflow: hidden !important;
+  overscroll-behavior: none !important;
+  overscroll-behavior-y: none !important;
+  touch-action: none !important;
+  -webkit-overflow-scrolling: auto !important;
+}
+.catalogue-screen {
+  position: fixed !important;
+  inset: 0 !important;
+  width: 100vw !important;
+  height: 100vh !important;
+  height: 100dvh !important;
+  min-height: 0 !important;
+  max-height: 100dvh !important;
+  overflow: hidden !important;
+  overscroll-behavior: none !important;
+  touch-action: none !important;
+  contain: strict !important;
+}
+.catalogue-screen,
+.catalogue-screen * {
+  overscroll-behavior: none !important;
+  overscroll-behavior-y: none !important;
+}
