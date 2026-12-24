@@ -184,19 +184,14 @@ function formatBytes(bytes: number) {
   return `${(bytes / (1024 * 1024 * 1024)).toFixed(2)} GB`;
 }
 
-function MessageAttachmentImage({ path, onDoubleTap, canDelete, onDelete }: { path: string; onDoubleTap: () => void; canDelete: boolean; onDelete: () => Promise<void> }) {
+function MessageAttachmentImage({ path, onDoubleTap }: { path: string; onDoubleTap: () => void }) {
   const [dialogOpen, setDialogOpen] = useState(false);
-  const [deletePanelOpen, setDeletePanelOpen] = useState(false);
-  const [deleting, setDeleting] = useState(false);
-  const [deleteError, setDeleteError] = useState("");
-  const longPressTimerRef = useRef<number | null>(null);
   const suppressNextClickRef = useRef(false);
   const lastTapRef = useRef<number | null>(null);
   const tapTimerRef = useRef<number | null>(null);
 
   useEffect(() => () => {
     if (tapTimerRef.current !== null) window.clearTimeout(tapTimerRef.current);
-    if (longPressTimerRef.current !== null) window.clearTimeout(longPressTimerRef.current);
   }, []);
 
   useEffect(() => {
@@ -210,27 +205,6 @@ function MessageAttachmentImage({ path, onDoubleTap, canDelete, onDelete }: { pa
     }, 5000);
     return () => window.clearInterval(expiryCheck);
   }, [path]);
-
-  function startLongPress(event: React.PointerEvent<HTMLButtonElement>) {
-    if (!canDelete || event.pointerType === "mouse" && event.button !== 0) return;
-    if (longPressTimerRef.current !== null) window.clearTimeout(longPressTimerRef.current);
-    longPressTimerRef.current = window.setTimeout(() => {
-      suppressNextClickRef.current = true;
-      if (tapTimerRef.current !== null) window.clearTimeout(tapTimerRef.current);
-      tapTimerRef.current = null;
-      lastTapRef.current = null;
-      setDialogOpen(false);
-      setDeletePanelOpen(true);
-      longPressTimerRef.current = null;
-    }, 550);
-  }
-
-  function endLongPress() {
-    if (longPressTimerRef.current !== null) {
-      window.clearTimeout(longPressTimerRef.current);
-      longPressTimerRef.current = null;
-    }
-  }
 
   function handleImageTap(event: React.MouseEvent<HTMLButtonElement>) {
     event.stopPropagation();
@@ -316,12 +290,7 @@ function MessageAttachmentImage({ path, onDoubleTap, canDelete, onDelete }: { pa
     <div className="relative my-2 w-fit max-w-full">
       <button
         type="button"
-        aria-label="Open image full screen or double-tap to heart; long-press to delete this image"
-        onPointerDown={startLongPress}
-        onPointerUp={endLongPress}
-        onPointerLeave={endLongPress}
-        onPointerCancel={endLongPress}
-        onContextMenu={(event) => { event.preventDefault(); if (canDelete) setDeletePanelOpen(true); }}
+        aria-label="Open image full screen or double-tap to heart"
         onClick={handleImageTap}
         className="block max-w-full touch-manipulation cursor-zoom-in overflow-hidden rounded-sm focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
       >
@@ -335,53 +304,6 @@ function MessageAttachmentImage({ path, onDoubleTap, canDelete, onDelete }: { pa
           className="max-h-72 max-w-full select-none rounded-sm object-contain"
         />
       </button>
-      {deletePanelOpen && canDelete ? (
-        <div
-          role="dialog"
-          aria-label="Image actions"
-          onPointerDown={(event) => event.stopPropagation()}
-          onClick={(event) => event.stopPropagation()}
-          className="absolute right-2 top-2 z-30 flex items-center gap-2 rounded-md border border-border bg-background p-2 shadow-xl"
-        >
-          <span className="px-1 text-xs text-muted-foreground">Image options</span>
-          <button
-            type="button"
-            disabled={deleting}
-            onClick={async (event) => {
-              event.preventDefault();
-              event.stopPropagation();
-              if (deleting) return;
-              setDeleteError("");
-              setDeleting(true);
-              try {
-                await onDelete();
-                setDeletePanelOpen(false);
-              } catch (error) {
-                setDeleteError(error instanceof Error ? error.message : "Deletion failed. Check the conversation error for details.");
-              } finally {
-                setDeleting(false);
-              }
-            }}
-            className="inline-flex h-9 items-center justify-center rounded-md bg-destructive px-3 text-sm font-medium text-destructive-foreground shadow-sm disabled:pointer-events-none disabled:opacity-50"
-          >
-            {deleting ? <LoaderCircle className="mr-1 size-3 animate-spin" /> : <Trash2 className="mr-1 size-3" />}
-            Delete
-          </button>
-          <button
-            type="button"
-            disabled={deleting}
-            onClick={(event) => {
-              event.preventDefault();
-              event.stopPropagation();
-              setDeletePanelOpen(false);
-            }}
-            className="inline-flex h-9 items-center justify-center rounded-md px-3 text-sm font-medium text-muted-foreground hover:bg-accent disabled:pointer-events-none disabled:opacity-50"
-          >
-            Cancel
-          </button>
-          {deleteError ? <p role="alert" className="absolute right-0 top-full mt-2 w-64 rounded-md border border-destructive/40 bg-background p-2 text-left text-xs text-destructive shadow-lg">{deleteError}</p> : null}
-        </div>
-      ) : null}
       <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
         <DialogContent className="grid max-h-[96dvh] w-[96vw] max-w-6xl place-items-center border-0 bg-black/95 p-2 text-white sm:rounded-md">
           <DialogTitle className="sr-only">Image attachment</DialogTitle>
@@ -1749,7 +1671,7 @@ export function ShoeMessageApp() {
                       {message.attachment_path ? (
                         <>
                           {/\.(jpe?g|png|webp)$/i.test(message.attachment_path)
-                            ? <MessageAttachmentImage path={message.attachment_path} canDelete={true} onDelete={() => deleteMessage(message)} onDoubleTap={() => void toggleMessageReaction(message.id, "heart")} />
+                            ? <MessageAttachmentImage path={message.attachment_path} onDoubleTap={() => void toggleMessageReaction(message.id, "heart")} />
                             : <MessageAttachmentFile path={message.attachment_path} />}
                           {message.attachment_expires_at && !/\.(jpe?g|png|webp)$/i.test(message.attachment_path) ? <p className="mt-1 text-[10px] opacity-75">File expires at {new Date(message.attachment_expires_at).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })} (2-hour limit)</p> : null}
                         </>
