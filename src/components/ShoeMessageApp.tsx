@@ -1568,7 +1568,7 @@ export function ShoeMessageApp() {
               <div className="relative w-full">
                 <ul className="grid grid-cols-4 gap-2 sm:gap-3" aria-label="Eight message shoes">
                   {SHOE_MESSAGES.map((shoe) => (
-                    <li key={shoe.shoeId} className="min-w-0">
+                    <li key={shoe.shoeId} className="flex min-h-0 min-w-0 flex-col">
                       <button
                         type="button"
                         aria-label={`Shoe ${shoe.shoeId}`}
@@ -1688,8 +1688,8 @@ export function ShoeMessageApp() {
 
   if (screen === "catalogue") {
     return (
-      <div className="min-h-screen bg-background text-foreground">
-        <div className="mx-auto max-w-7xl px-4 sm:px-7 lg:px-10">
+      <div className="h-dvh overflow-hidden bg-background text-foreground">
+        <div className="mx-auto flex h-full max-w-7xl flex-col px-4 sm:px-7 lg:px-10">
           <header className="flex h-12 items-center justify-between border-b border-border">
             <div className="min-w-0"><span className="text-lg font-semibold lowercase tracking-normal">shoeshoe</span></div>
             <Button
@@ -1705,7 +1705,7 @@ export function ShoeMessageApp() {
             </Button>
           </header>
 
-          <main className="pb-12 pt-7 sm:pt-10">
+          <main className="flex min-h-0 flex-1 flex-col pb-3 pt-4 sm:pt-5">
             <div className="mb-5 flex items-end justify-between gap-4 sm:mb-7">
               <div>
                 <p className="text-[11px] font-medium uppercase tracking-[0.16em] text-muted-foreground">
@@ -1716,13 +1716,13 @@ export function ShoeMessageApp() {
               <p className="shrink-0 pb-1 text-sm text-muted-foreground">08 styles</p>
             </div>
 
-            <ul className="grid grid-cols-2 gap-x-3 gap-y-6 sm:grid-cols-3 sm:gap-x-5 sm:gap-y-8 lg:grid-cols-4">
+            <ul className="grid min-h-0 flex-1 grid-cols-2 grid-rows-4 gap-x-3 gap-y-2 sm:grid-cols-3 sm:grid-rows-3 sm:gap-x-5 lg:grid-cols-4 lg:grid-rows-2">
               {SHOE_MESSAGES.map((shoe) => (
                 <li key={shoe.shoeId} className="min-w-0">
                   <Button
                     type="button"
                     variant="ghost"
-                    className="group relative h-auto w-full rounded-sm border border-border bg-card p-0 shadow-none hover:bg-card"
+                    className="group relative min-h-0 w-full flex-1 rounded-sm border border-border bg-card p-0 shadow-none hover:bg-card"
                     aria-label={`Send ${shoe.text}`}
                     disabled={isSending || !senderId}
                     onClick={() => void handleShoeClick(shoe.shoeId)}
@@ -1734,7 +1734,7 @@ export function ShoeMessageApp() {
                       height={1280}
                       loading="eager"
                       decoding="async"
-                      className="aspect-square w-full object-contain transition-transform duration-300 group-hover:scale-[1.015]"
+                      className="h-full max-h-full w-full object-contain transition-transform duration-300 group-hover:scale-[1.015]"
                     />
                     {lastSentShoeId === shoe.shoeId ? (
                       <span className="absolute right-2 top-2 inline-flex size-8 items-center justify-center rounded-full bg-primary text-primary-foreground shadow-sm">
@@ -1742,7 +1742,7 @@ export function ShoeMessageApp() {
                       </span>
                     ) : null}
                   </Button>
-                  <p className="mt-2 text-xs font-medium text-muted-foreground">
+                  <p className="mt-1 shrink-0 text-[10px] font-medium text-muted-foreground sm:text-xs">
                     Style {String(shoe.shoeId).padStart(2, "0")}
                   </p>
                 </li>
