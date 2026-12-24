@@ -160,3 +160,21 @@ body {
     color: var(--color-foreground);
   }
 }
+
+/* Hard-lock the document viewport while the shoe catalogue is active. */
+html.catalogue-scroll-locked,
+html.catalogue-scroll-locked body,
+html.catalogue-scroll-locked #root {
+  position: fixed !important;
+  inset: 0 !important;
+  width: 100% !important;
+  height: 100dvh !important;
+  min-height: 0 !important;
+  max-height: 100dvh !important;
+  overflow: hidden !important;
+  overscroll-behavior: none !important;
+  touch-action: none !important;
+}
+html.catalogue-scroll-locked body {
+  margin: 0 !important;
+}
