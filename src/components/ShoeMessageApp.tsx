@@ -25,6 +25,8 @@ type ShoeConversationRow = Tables<"shoe_conversations">;
 type Screen = "login" | "catalogue" | "conversations" | "conversation" | "share-access";
 
 const SENDER_STORAGE_KEY = "shoeshoe-sender-id";
+const PENDING_EXPIRY_DELETIONS_KEY = "shoeshoe-pending-expiry-deletions";
+type PendingExpiryDeletion = { messageId: string; attachmentPath: string };
 
 function getSenderId(accountId: string) {
   try {
@@ -435,6 +437,15 @@ export function ShoeMessageApp() {
   const [partnerStatus, setPartnerStatus] = useState("Checking...");
   const [partnerLastSeen, setPartnerLastSeen] = useState<string | null>(null);
   const [conversationSettingsOpen, setConversationSettingsOpen] = useState(false);
+  const [pendingExpiryDeletions, setPendingExpiryDeletions] = useState<PendingExpiryDeletion[]>(() => {
+    try {
+      const stored = window.localStorage.getItem(PENDING_EXPIRY_DELETIONS_KEY);
+      const parsed = stored ? JSON.parse(stored) as unknown : [];
+      return Array.isArray(parsed) ? parsed.filter((item): item is PendingExpiryDeletion => Boolean(item && typeof item.messageId === "string" && typeof item.attachmentPath === "string")) : [];
+    } catch { return []; }
+  });
+  const [isRetryingExpiryDeletions, setIsRetryingExpiryDeletions] = useState(false);
+  const [expiryDeletionStatus, setExpiryDeletionStatus] = useState("");
   const [conversationSize, setConversationSize] = useState<{
     database_bytes: number;
     attachment_bytes: number;
@@ -863,37 +874,71 @@ export function ShoeMessageApp() {
     }
   }
 
-  async function deleteMessage(message: ShoeMessageRow) {
-    setConversationError("");
+  function persistPendingExpiryDeletions(next: PendingExpiryDeletion[]) {
+    setPendingExpiryDeletions(next);
+    try { window.localStorage.setItem(PENDING_EXPIRY_DELETIONS_KEY, JSON.stringify(next)); } catch { /* best-effort local recovery queue */ }
+  }
 
-    // Remove an attached object first because the Storage DELETE policy checks
-    // that its referencing message row still exists.
-    if (message.attachment_path) {
-      const { data: removedObjects, error: storageError } = await supabase.storage
-        .from("shoe-attachments")
-        .remove([message.attachment_path]);
-      if (storageError || !removedObjects?.some((object) => object.name === message.attachment_path)) {
-        const deletionError = storageError ?? new Error("Supabase did not confirm that the image file was removed.");
-        setConversationError(`The message could not be deleted: ${deletionError.message}`);
-        throw deletionError;
-      }
+  async function completeMessageDeletion(messageId: string, attachmentPath: string | null) {
+    // Storage removal is idempotent: an empty result can mean an earlier attempt
+    // already removed the object, so continue to the message row.
+    if (attachmentPath) {
+      const { error: storageError } = await supabase.storage.from("shoe-attachments").remove([attachmentPath]);
+      if (storageError) throw storageError;
     }
 
-    // Select the deleted row so an RLS-filtered zero-row delete is never reported as success.
     const { data: deletedMessage, error: messageError } = await supabase
       .from("shoe_messages")
       .delete()
-      .eq("id", message.id)
+      .eq("id", messageId)
       .select("id")
       .maybeSingle();
 
-    if (messageError || !deletedMessage) {
-      const deletionError = messageError ?? new Error("Supabase did not confirm that the message row was deleted.");
-      setConversationError(`The message could not be deleted: ${deletionError.message}`);
-      throw deletionError;
+    if (messageError) throw messageError;
+    if (!deletedMessage) {
+      const { data: remainingMessage, error: verifyError } = await supabase
+        .from("shoe_messages")
+        .select("id")
+        .eq("id", messageId)
+        .maybeSingle();
+      if (verifyError) throw verifyError;
+      if (remainingMessage) throw new Error("Supabase did not confirm that the message row was deleted. Check permissions and retry.");
     }
+    setMessages((current) => current.filter((item) => item.id !== messageId));
+  }
 
-    setMessages((current) => current.filter((item) => item.id !== message.id));
+  async function deleteMessage(message: ShoeMessageRow) {
+    setConversationError("");
+    await completeMessageDeletion(message.id, message.attachment_path);
+  }
+
+  async function queueExpiredImageDeletion(message: ShoeMessageRow) {
+    const pending = { messageId: message.id, attachmentPath: message.attachment_path ?? "" };
+    persistPendingExpiryDeletions([...pendingExpiryDeletions.filter((item) => item.messageId !== message.id), pending]);
+    try {
+      await completeMessageDeletion(message.id, message.attachment_path);
+      persistPendingExpiryDeletions(pendingExpiryDeletions.filter((item) => item.messageId !== message.id));
+      setExpiryDeletionStatus("Expired image deletion completed.");
+    } catch (error) {
+      setExpiryDeletionStatus(error instanceof Error ? error.message : "Deletion could not be completed. Retry from settings.");
+      throw error;
+    }
+  }
+
+  async function retryPendingExpiryDeletions() {
+    if (isRetryingExpiryDeletions || pendingExpiryDeletions.length === 0) return;
+    setIsRetryingExpiryDeletions(true);
+    setExpiryDeletionStatus("");
+    const failed: PendingExpiryDeletion[] = [];
+    for (const pending of pendingExpiryDeletions) {
+      try { await completeMessageDeletion(pending.messageId, pending.attachmentPath || null); }
+      catch { failed.push(pending); }
+    }
+    persistPendingExpiryDeletions(failed);
+    setExpiryDeletionStatus(failed.length === 0
+      ? "All unfinished image deletions were completed."
+      : `${failed.length} deletion${failed.length === 1 ? "" : "s"} still could not be completed. Check the connection or permissions and retry.`);
+    setIsRetryingExpiryDeletions(false);
   }
 
   async function toggleMessageReaction(messageId: string, reactionType: "heart" | "laugh" | "like") {
@@ -1759,7 +1804,7 @@ export function ShoeMessageApp() {
                       {message.attachment_path ? (
                         <>
                           {/\.(jpe?g|png|webp)$/i.test(message.attachment_path)
-                            ? <MessageAttachmentImage path={message.attachment_path} isNsfw={parsedReply.isNsfw} isOwnMessage={isOwnMessage} createdAt={message.created_at} onExpire={() => deleteMessage(message)} onDoubleTap={() => void toggleMessageReaction(message.id, "heart")} />
+                            ? <MessageAttachmentImage path={message.attachment_path} isNsfw={parsedReply.isNsfw} isOwnMessage={isOwnMessage} createdAt={message.created_at} onExpire={() => queueExpiredImageDeletion(message)} onDoubleTap={() => void toggleMessageReaction(message.id, "heart")} />
                             : <MessageAttachmentFile path={message.attachment_path} />}
                           {message.attachment_expires_at && !/\.(jpe?g|png|webp)$/i.test(message.attachment_path) ? <p className="mt-1 text-[10px] opacity-75">File expires at {new Date(message.attachment_expires_at).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })} (2-hour limit)</p> : null}
                         </>
@@ -1938,7 +1983,14 @@ export function ShoeMessageApp() {
             ) : null}
             <div className="space-y-3 border-t border-border pt-3">
               <div className="space-y-1">
-                <p className="font-medium">MAMI link</p>
+                <p className="font-medium">Expired image deletion recovery</p>
+                  <p className="text-xs text-muted-foreground">{pendingExpiryDeletions.length === 0 ? "No unfinished deletions." : `${pendingExpiryDeletions.length} unfinished deletion${pendingExpiryDeletions.length === 1 ? "" : "s"} saved on this device.`}</p>
+                  <Button type="button" variant="outline" size="sm" disabled={pendingExpiryDeletions.length === 0 || isRetryingExpiryDeletions} onClick={() => void retryPendingExpiryDeletions()}>
+                    {isRetryingExpiryDeletions ? <LoaderCircle aria-hidden="true" className="mr-2 size-4 animate-spin" /> : <RefreshCw aria-hidden="true" className="mr-2 size-4" />}
+                    Retry unfinished deletions
+                  </Button>
+                  {expiryDeletionStatus ? <p role="status" className="text-xs text-muted-foreground">{expiryDeletionStatus}</p> : null}
+                  <p className="font-medium">MAMI link</p>
                 <p className="text-xs text-muted-foreground">Opens this conversation automatically as MAMI.</p>
                 <Button type="button" variant="outline" className="w-full" onClick={() => void copyConversationLink("042521")}>
                   <Copy aria-hidden="true" className="mr-2 size-4" />
