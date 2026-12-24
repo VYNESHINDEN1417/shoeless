@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type ClipboardEvent, type DragEvent, type FormEvent } from "react";
 import { createPortal } from "react-dom";
-import { ArrowLeft, Check, Copy, Download, Footprints, Heart, Settings as Gear, LoaderCircle, Paperclip, Send, Trash2, X, Plus, Camera, Image as ImageIcon, Mic, Smile, ThumbsUp, Square, Pencil, RefreshCw } from "lucide-react";
+import { ArrowLeft, Check, Copy, Download, Footprints, Heart, Settings as Gear, LoaderCircle, Paperclip, Send, Trash2, X, Plus, Camera, Image as ImageIcon, Mic, Smile, ThumbsUp, Square, Pencil, RefreshCw, Share2 } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
@@ -77,6 +77,7 @@ const EDIT_EVENT_PREFIX = "__SHOESHOE_EDIT__:";
 const REPLY_EVENT_PREFIX = "__SHOESHOE_REPLY__:";
 const DELETE_EVENT_PREFIX = "__SHOESHOE_DELETE__:";
 const NSFW_ATTACHMENT_PREFIX = "__SHOESHOE_NSFW__:";
+const IMAGE_SHARE_EVENT_PREFIX = "__SHOESHOE_IMAGE_SHARE__:";
 function parseReplyContent(content: string) {
   const isNsfw = content.startsWith(NSFW_ATTACHMENT_PREFIX);
   const normalized = isNsfw ? content.slice(NSFW_ATTACHMENT_PREFIX.length) : content;
@@ -103,6 +104,10 @@ function parseDeleteEvent(message: ShoeMessageRow) {
     const parsed = JSON.parse(message.content.slice(DELETE_EVENT_PREFIX.length)) as { messageId?: string };
     return typeof parsed.messageId === "string" ? { messageId: parsed.messageId } : null;
   } catch { return null; }
+}
+
+function isImageShareEvent(message: ShoeMessageRow) {
+  return message.shoe_id === null && message.content.startsWith(IMAGE_SHARE_EVENT_PREFIX);
 }
 
 function parseReactionEvent(message: ShoeMessageRow) {
@@ -458,9 +463,12 @@ function MessageAttachmentFile({ path }: { path: string }) {
   return <div className="my-2 flex items-center gap-2 rounded-md border border-current/20 bg-background/10 p-2 text-left"><Paperclip className="size-4 shrink-0" /><span className="max-w-48 truncate text-xs">{fileName}</span>{url ? <a href={url} download={fileName} className="ml-auto text-xs font-semibold underline">Download</a> : <span className="ml-auto text-xs">Loading…</span>}</div>;
 }
 
-function MessageDeletePanel({ position, isOwnMessage, onReact, onCopy, onEdit, onDelete, onClose }: { position: { left?: number; right?: number; top: number }; isOwnMessage: boolean; onReact: (reaction: "heart" | "laugh" | "like") => void; onCopy: () => void; onEdit: () => void; onDelete: () => Promise<void>; onClose: () => void }) {
+function MessageDeletePanel({ position, isOwnMessage, showShareAction, canShareImage, shareDisabledReason, onReact, onCopy, onEdit, onShare, onDelete, onClose }: { position: { left?: number; right?: number; top: number }; isOwnMessage: boolean; showShareAction: boolean; canShareImage: boolean; shareDisabledReason?: string; onReact: (reaction: "heart" | "laugh" | "like") => void; onCopy: () => void; onEdit: () => void; onShare: () => Promise<void>; onDelete: () => Promise<void>; onClose: () => void }) {
   const [deleting, setDeleting] = useState(false);
   const [deleteError, setDeleteError] = useState("");
+  const [sharing, setSharing] = useState(false);
+  const [shareError, setShareError] = useState("");
+  const [shareStatus, setShareStatus] = useState("");
   const iconButton = "grid size-9 place-items-center rounded-full transition-colors disabled:pointer-events-none disabled:opacity-35";
   return (
     <div role="toolbar" aria-label="Message actions" onPointerDown={(event) => event.stopPropagation()} onClick={(event) => event.stopPropagation()} style={{ position: "fixed", ...(position.left !== undefined ? { left: position.left } : { right: position.right }), top: position.top, maxWidth: "calc(100vw - 16px)" }} className="z-[100] flex w-max flex-nowrap items-center gap-1 rounded-full border border-border/80 bg-background/95 p-1.5 shadow-[0_5px_16px_rgba(0,0,0,0.24)] backdrop-blur-md">
@@ -471,9 +479,21 @@ function MessageDeletePanel({ position, isOwnMessage, onReact, onCopy, onEdit, o
       <button type="button" aria-label="Copy message" title="Copy" className={`${iconButton} text-foreground hover:bg-accent`} onClick={(event) => { event.preventDefault(); event.stopPropagation(); onCopy(); onClose(); }}>
         <Copy className="size-[18px]" />
       </button>
-      <button type="button" aria-label="Edit message" title="Edit" disabled={!isOwnMessage || deleting} className={`${iconButton} text-foreground hover:bg-accent`} onClick={(event) => { event.preventDefault(); event.stopPropagation(); onEdit(); }}>
+      <button type="button" aria-label="Edit message" title="Edit" disabled={!isOwnMessage || deleting || sharing} className={`${iconButton} text-foreground hover:bg-accent`} onClick={(event) => { event.preventDefault(); event.stopPropagation(); onEdit(); }}>
         <Pencil className="size-[18px]" />
       </button>
+      {showShareAction ? (
+        <button type="button" aria-label="Share image" title={canShareImage ? "Copy public image link" : shareDisabledReason || "This image cannot be shared indefinitely"} disabled={!canShareImage || sharing || deleting} className={`${iconButton} text-foreground hover:bg-accent`} onClick={async (event) => {
+          event.preventDefault(); event.stopPropagation();
+          if (!canShareImage || sharing || deleting) return;
+          setShareError(""); setShareStatus(""); setSharing(true);
+          try { await onShare(); setShareStatus("Public link copied"); window.setTimeout(onClose, 1100); }
+          catch (error) { setShareError(error instanceof Error ? error.message : "The image link could not be created."); }
+          finally { setSharing(false); }
+        }}>
+          {sharing ? <LoaderCircle className="size-[18px] animate-spin" /> : <Share2 className="size-[18px]" />}
+        </button>
+      ) : null}
       <button type="button" aria-label="Delete message" title="Delete" disabled={deleting} className={`${iconButton} text-red-500 hover:bg-red-500/10`} onClick={async (event) => {
         event.preventDefault(); event.stopPropagation();
         if (deleting) return;
@@ -484,6 +504,8 @@ function MessageDeletePanel({ position, isOwnMessage, onReact, onCopy, onEdit, o
       }}>
         {deleting ? <LoaderCircle className="size-[18px] animate-spin" /> : <Trash2 className="size-[18px]" />}
       </button>
+      {shareStatus ? <p role="status" className="absolute left-1/2 top-full mt-2 w-max -translate-x-1/2 rounded-md border border-border bg-background px-2.5 py-1.5 text-xs text-foreground shadow-lg">{shareStatus}</p> : null}
+      {shareError ? <p role="alert" className="absolute left-1/2 top-full mt-2 w-64 -translate-x-1/2 rounded-md border border-destructive/40 bg-background p-2 text-left text-xs text-destructive shadow-lg">{shareError}</p> : null}
       {deleteError ? <p role="alert" className="absolute left-1/2 top-full mt-2 w-64 -translate-x-1/2 rounded-md border border-destructive/40 bg-background p-2 text-left text-xs text-destructive shadow-lg">{deleteError}</p> : null}
     </div>
   );
@@ -867,7 +889,7 @@ export function ShoeMessageApp() {
   const previousScreenRef = useRef<Screen | null>(null);
 
   useEffect(() => {
-    const lastVisibleMessage = [...messages].reverse().find((message) => !parseReactionEvent(message));
+    const lastVisibleMessage = [...messages].reverse().find((message) => !parseReactionEvent(message) && !isImageShareEvent(message));
     const nextLastVisibleMessageId = lastVisibleMessage?.id ?? null;
     const enteringConversation = screen === "conversation" && previousScreenRef.current !== "conversation";
     if (
@@ -983,6 +1005,43 @@ export function ShoeMessageApp() {
         .single();
       if (error || !data) throw error ?? new Error("The deletion marker could not be saved.");
       setMessages((current) => mergeMessages(current, [data]));
+    }
+  }
+
+  async function shareImageAttachment(message: ShoeMessageRow) {
+    const path = message.attachment_path;
+    if (!senderId || !path || !/\.(jpe?g|png|webp)$/i.test(path)) {
+      throw new Error("This image is no longer available to share.");
+    }
+    if (getMessageAccountId(message.sender_id) !== activeAccount) {
+      throw new Error("Only your own sent images can be shared.");
+    }
+    if (parseReplyContent(message.content).isNsfw || path.startsWith("temporary/")) {
+      throw new Error("18+ and temporary images cannot receive indefinite public links.");
+    }
+
+    const token = window.crypto.randomUUID();
+    const { data, error } = await supabase
+      .from("shoe_messages")
+      .insert({
+        content: `${IMAGE_SHARE_EVENT_PREFIX}${token}`,
+        shoe_id: null,
+        sender_id: senderId,
+        attachment_path: path,
+        conversation_id: message.conversation_id,
+      })
+      .select("id, content, shoe_id, sender_id, created_at, attachment_path, attachment_expires_at, conversation_id")
+      .single();
+
+    if (error || !data) throw error ?? new Error("The public image link could not be created.");
+    setMessages((current) => mergeMessages(current, [data]));
+
+    const publicLink = new URL(`/share/${token}`, window.location.origin).toString();
+    try {
+      await navigator.clipboard.writeText(publicLink);
+    } catch {
+      const manualCopy = window.prompt("Copy this public image link:", publicLink);
+      if (manualCopy === null) throw new Error("The link was created, but copying was cancelled.");
     }
   }
 
@@ -1423,7 +1482,7 @@ export function ShoeMessageApp() {
       if (editEvent) latestEditByMessageId.set(editEvent.messageId, editEvent);
     }
     const visible = messages
-      .filter((message) => !parseReactionEvent(message) && !parseEditEvent(message) && !parseDeleteEvent(message))
+      .filter((message) => !parseReactionEvent(message) && !parseEditEvent(message) && !parseDeleteEvent(message) && !isImageShareEvent(message))
       .map((message) => {
         if (deletedIds.has(message.id)) return { ...message, content: "Deleted a message", shoe_id: null, attachment_path: null, attachment_expires_at: null };
         const editEvent = latestEditByMessageId.get(message.id);
@@ -1907,7 +1966,7 @@ export function ShoeMessageApp() {
                       onClick={() => { if (!isDeletedMessage) handleMessageTap(message.id); }}
                     >
                       {!isDeletedMessage && openDeletePanelMessageId === message.id ? createPortal(
-                        <MessageDeletePanel position={deletePanelPosition} isOwnMessage={isOwnMessage} onReact={(reaction) => void toggleMessageReaction(message.id, reaction)} onCopy={() => void copyMessage(message)} onEdit={() => beginMessageEdit(message)} onDelete={() => deleteMessage(message)} onClose={() => setOpenDeletePanelMessageId(null)} />,
+                        <MessageDeletePanel position={deletePanelPosition} isOwnMessage={isOwnMessage} showShareAction={isOwnMessage && isImageOnlyMessage} canShareImage={!parsedReply.isNsfw && !message.attachment_path?.startsWith("temporary/")} shareDisabledReason={parsedReply.isNsfw ? "18+ images cannot be shared indefinitely" : message.attachment_path?.startsWith("temporary/") ? "Temporary images cannot be shared indefinitely" : undefined} onReact={(reaction) => void toggleMessageReaction(message.id, reaction)} onCopy={() => void copyMessage(message)} onEdit={() => beginMessageEdit(message)} onShare={() => shareImageAttachment(message)} onDelete={() => deleteMessage(message)} onClose={() => setOpenDeletePanelMessageId(null)} />,
                         document.body,
                       ) : null}
                       {!isDeletedMessage && quotedMessage ? <div className="mb-2 max-w-full rounded-2xl border-l-[3px] border-current/60 bg-black/10 px-3 py-2 text-left opacity-75"><p className="text-[10px] font-semibold opacity-90">{getMessageAccountId(quotedMessage.sender_id) === activeAccount ? "You" : getMessageAccountId(quotedMessage.sender_id)}</p><p className="line-clamp-2 break-words text-xs opacity-90">{quotedMessage.attachment_path ? (/\.(jpe?g|png|webp)$/i.test(quotedMessage.attachment_path) ? "Photo" : "File attachment") : quotedBody}</p></div> : null}
