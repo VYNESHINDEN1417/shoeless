@@ -70,6 +70,7 @@ function sortMessages(messages: ShoeMessageRow[]) {
 }
 
 const REACTION_EVENT_PREFIX = "__SHOESHOE_REACTION__:";
+const EDIT_EVENT_PREFIX = "__SHOESHOE_EDIT__:";
 const REPLY_EVENT_PREFIX = "__SHOESHOE_REPLY__:";
 function parseReplyContent(content: string) {
   if (!content.startsWith(REPLY_EVENT_PREFIX)) return { replyToId: null as string | null, body: content };
@@ -77,6 +78,17 @@ function parseReplyContent(content: string) {
   return { replyToId: null, body: content };
 }
 function encodeReplyContent(body: string, replyToId: string | null) { return replyToId ? `${REPLY_EVENT_PREFIX}${JSON.stringify({ replyToId, body })}` : body; }
+
+function parseEditEvent(message: ShoeMessageRow) {
+  if (message.shoe_id !== null || message.attachment_path !== null || !message.content.startsWith(EDIT_EVENT_PREFIX)) return null;
+  try {
+    const parsed = JSON.parse(message.content.slice(EDIT_EVENT_PREFIX.length)) as { messageId?: string; body?: string; replyToId?: string | null };
+    if (typeof parsed.messageId === "string" && typeof parsed.body === "string") {
+      return { messageId: parsed.messageId, body: parsed.body, replyToId: typeof parsed.replyToId === "string" ? parsed.replyToId : null };
+    }
+  } catch { /* malformed edit event */ }
+  return null;
+}
 
 function parseReactionEvent(message: ShoeMessageRow) {
   if (message.shoe_id !== null || message.attachment_path !== null) return null;
@@ -805,15 +817,21 @@ export function ShoeMessageApp() {
     const original = messages.find((item) => item.id === messageId);
     if (!original || (original.sender_id !== senderId && original.sender_id !== legacySenderId && getMessageAccountId(original.sender_id) !== activeAccount)) throw new Error("You can only edit your own messages.");
     const parsed = parseReplyContent(original.content);
+    // Keep the original message immutable. An edit is a new event row, just like a reaction.
+    // This uses the existing INSERT path instead of relying on UPDATE RLS permissions.
     const { data, error } = await supabase
       .from("shoe_messages")
-      .update({ content: encodeReplyContent(content, parsed.replyToId) })
-      .eq("id", messageId)
-      .eq("sender_id", original.sender_id)
+      .insert({
+        content: `${EDIT_EVENT_PREFIX}${JSON.stringify({ messageId, body: content, replyToId: parsed.replyToId })}`,
+        shoe_id: null,
+        sender_id: senderId,
+        attachment_path: null,
+        conversation_id: original.conversation_id,
+      })
       .select("id, content, shoe_id, sender_id, created_at, attachment_path, attachment_expires_at, conversation_id")
-      .maybeSingle();
-    if (error || !data) throw error ?? new Error("The message could not be updated.");
-    setMessages((current) => current.map((item) => item.id === messageId ? data : item));
+      .single();
+    if (error || !data) throw error ?? new Error("The edit could not be saved.");
+    setMessages((current) => mergeMessages(current, [data]));
     setEditingMessageId(null);
   }
 
@@ -1249,7 +1267,17 @@ export function ShoeMessageApp() {
     }
   }
 
-  const visibleMessages = messages.filter((message) => !parseReactionEvent(message));
+  const latestEditByMessageId = new Map<string, ReturnType<typeof parseEditEvent>>();
+  for (const eventRow of messages) {
+    const editEvent = parseEditEvent(eventRow);
+    if (editEvent) latestEditByMessageId.set(editEvent.messageId, editEvent);
+  }
+  const visibleMessages = messages
+    .filter((message) => !parseReactionEvent(message) && !parseEditEvent(message))
+    .map((message) => {
+      const editEvent = latestEditByMessageId.get(message.id);
+      return editEvent ? { ...message, content: encodeReplyContent(editEvent.body, editEvent.replyToId) } : message;
+    });
   const conversationPartnerName = activeAccount === "222222" ? "MAMI" : "DADI";
   const formattedConversationSize = conversationSize
     ? formatBytes(conversationSize.total_bytes)
