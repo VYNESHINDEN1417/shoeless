@@ -366,7 +366,7 @@ function MessageAttachmentImage({ path, onDoubleTap, onExpire, isNsfw = false, i
   }
 
   return (
-    <div className={`relative my-2 ml-auto flex w-fit max-w-full ${isOwnMessage ? "justify-end" : "mr-auto justify-start"}`}>
+    <div className={`relative my-2 flex w-fit max-w-full ${isOwnMessage ? "ml-auto justify-end" : "mr-auto justify-start"}`}>
       <button
         type="button"
         aria-label="Open image full screen or double-tap to heart"
