@@ -1868,7 +1868,7 @@ export function ShoeMessageApp() {
                   ) : null}
                   <div
                     style={isOwnMessage && isImageOnlyMessage ? { width: "fit-content", maxWidth: "82%", marginLeft: "auto", marginRight: 0, display: "flex", flexDirection: "column", alignItems: "flex-end", textAlign: "right" } : undefined}
-                    className={`${isOwnMessage && isImageOnlyMessage ? "w-fit max-w-[82%] flex flex-col items-end text-right" : "max-w-[82%]"} ${!isOwnMessage ? "mr-auto" : ""}`}>
+                    className={`${isOwnMessage && isImageOnlyMessage ? "w-fit max-w-[82%] flex flex-col items-end text-right" : "w-fit max-w-[82%]"} ${!isOwnMessage ? "mr-auto" : "ml-auto"}`}>
 
                     <div
                       style={{ touchAction: "pan-y", userSelect: "none", WebkitUserSelect: "none", WebkitTouchCallout: "none", transform: "translate3d(0, 0, 0)", transition: "transform 160ms cubic-bezier(.2,.8,.2,1)", ...(isOwnMessage && isImageOnlyMessage ? { width: "fit-content", maxWidth: "100%", display: "flex", justifyContent: "flex-end", marginLeft: "auto", marginRight: 0 } : {}) }}
