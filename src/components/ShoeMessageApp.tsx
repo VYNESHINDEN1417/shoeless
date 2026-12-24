@@ -393,15 +393,15 @@ function MessageAttachmentImage({ path, onDoubleTap, onExpire, isNsfw = false, i
         aria-label="Open image full screen or double-tap to heart"
         data-message-image-hitbox="true"
         onClick={handleImageTap}
-        className="block w-fit max-w-full touch-manipulation cursor-zoom-in overflow-visible rounded-sm p-0 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
+        className="block w-fit max-w-full touch-manipulation cursor-zoom-in overflow-visible rounded-lg p-0 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
       >
         <img
           src={imageUrl}
           alt="Attached image"
           loading="lazy"
           draggable={false}
-          style={{ width: "auto", height: "auto", filter: `${isNsfw && !revealed ? "blur(16px) " : ""}${isOwnMessage && (!isNsfw || revealed) ? "drop-shadow(1px 0 0 #000) drop-shadow(-1px 0 0 #000) drop-shadow(0 1px 0 #000) drop-shadow(0 -1px 0 #000) drop-shadow(1px 1px 0 #000) drop-shadow(-1px -1px 0 #000) drop-shadow(1px -1px 0 #000) drop-shadow(-1px 1px 0 #000)" : ""}` }}
-          className="block h-auto w-auto max-h-72 max-w-full select-none rounded-sm object-contain transition-[filter] duration-300"
+          style={{ width: "auto", height: "auto", boxShadow: "0 10px 28px rgba(15, 23, 42, 0.38)", filter: `${isNsfw && !revealed ? "blur(16px) " : ""}${isOwnMessage && (!isNsfw || revealed) ? "drop-shadow(1px 0 0 #000) drop-shadow(-1px 0 0 #000) drop-shadow(0 1px 0 #000) drop-shadow(0 -1px 0 #000) drop-shadow(1px 1px 0 #000) drop-shadow(-1px -1px 0 #000) drop-shadow(1px -1px 0 #000) drop-shadow(-1px 1px 0 #000)" : ""}` }}
+          className="block h-auto w-auto max-h-72 max-w-full select-none rounded-lg object-contain transition-[filter] duration-300"
         />
         {isNsfw && !revealed ? <span className="pointer-events-none absolute inset-0 grid place-items-center bg-black/25 text-xs font-semibold tracking-wider text-white">{revealTapCount > 0 ? `18+ · TAP ${revealTapCount}/3` : "18+ · TAP 3 TIMES TO REVEAL"}</span> : null}
         {isNsfw ? <span className="pointer-events-none absolute bottom-2 left-1/2 -translate-x-1/2 rounded-full bg-black/80 px-2.5 py-1 text-[10px] font-semibold tabular-nums tracking-wide text-white shadow">{nsfwRemainingMs <= 0 ? "EXPIRED" : `EXPIRES IN ${nsfwCountdown}`}</span> : null}
