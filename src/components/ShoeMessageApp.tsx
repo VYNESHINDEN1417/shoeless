@@ -448,7 +448,6 @@ export function ShoeMessageApp() {
   const [editingMessageId, setEditingMessageId] = useState<string | null>(null);
   const [replyTargetId, setReplyTargetId] = useState<string | null>(null);
   const replySwipeRef = useRef<{ messageId: string; startX: number; startY: number; active: boolean; offset: number } | null>(null);
-  const [replySwipe, setReplySwipe] = useState<{ messageId: string; offset: number } | null>(null);
   const [selectedImage, setSelectedImage] = useState<File | null>(null);
   const [selectedImageIsNsfw, setSelectedImageIsNsfw] = useState(false);
   const [emojiPickerOpen, setEmojiPickerOpen] = useState(false);
@@ -908,10 +907,11 @@ export function ShoeMessageApp() {
 
   function startReplySwipe(messageId: string, isOwnMessage: boolean, event: React.PointerEvent<HTMLDivElement>) {
     if (!event.isPrimary || (event.pointerType === "mouse" && event.button !== 0)) return;
-    // Capture immediately so horizontal drags keep updating the bubble even when
-    // the finger leaves its original bounds. touch-action: pan-y keeps vertical
-    // conversation scrolling native while horizontal movement stays with us.
+    // Capture immediately; update the dragged element directly so pointer movement
+    // does not rerender the entire conversation on every frame.
     replySwipeRef.current = { messageId, startX: event.clientX, startY: event.clientY, active: false, offset: 0 };
+    event.currentTarget.style.transition = "none";
+    event.currentTarget.style.willChange = "transform";
     try { event.currentTarget.setPointerCapture(event.pointerId); } catch { /* capture may be unavailable */ }
   }
   function moveReplySwipe(messageId: string, isOwnMessage: boolean, event: React.PointerEvent<HTMLDivElement>) {
@@ -926,10 +926,10 @@ export function ShoeMessageApp() {
     if (gesture.active) {
       event.preventDefault();
       gesture.offset = Math.max(-104, Math.min(104, dx));
-      setReplySwipe({ messageId, offset: gesture.offset });
+      event.currentTarget.style.transform = `translate3d(${gesture.offset}px, 0, 0)`;
     }
   }
-  function endReplySwipe(messageId: string) {
+  function endReplySwipe(messageId: string, event: React.PointerEvent<HTMLDivElement>) {
     const gesture = replySwipeRef.current;
     if (gesture?.messageId === messageId && gesture.active && Math.abs(gesture.offset) >= 58) {
       setReplyTargetId(messageId);
@@ -937,7 +937,10 @@ export function ShoeMessageApp() {
       setExpandedMessageTimeId(null);
     }
     replySwipeRef.current = null;
-    setReplySwipe(null);
+    const element = event.currentTarget;
+    element.style.transition = "transform 160ms cubic-bezier(.2,.8,.2,1)";
+    element.style.transform = "translate3d(0, 0, 0)";
+    element.style.willChange = "auto";
     endMessageLongPress();
   }
 
@@ -1708,13 +1711,13 @@ export function ShoeMessageApp() {
                       </p>
                     ) : null}
                     <div
-                      style={{ touchAction: "pan-y", userSelect: "none", WebkitUserSelect: "none", WebkitTouchCallout: "none", transform: `translateX(${replySwipe?.messageId === message.id ? replySwipe.offset : 0}px) scale(${replySwipe?.messageId === message.id && Math.abs(replySwipe.offset) > 8 ? 1 - Math.abs(replySwipe.offset) / 1800 : 1})`, transition: replySwipe?.messageId === message.id ? "none" : "transform 180ms cubic-bezier(.2,.8,.2,1)" }}
-                      className={`relative touch-pan-y select-none [&_*]:select-none [&_*]:[-webkit-touch-callout:none] ${isImageOnlyMessage && isOwnMessage ? "rounded-none bg-transparent p-0 text-white" : `rounded-3xl px-3 py-2.5 ${isOwnMessage ? `${bubbleTailClass} bg-blue-600 text-white` : `${continuesSequence ? continuesIntoNext ? "rounded-tl-md rounded-bl-md" : "rounded-tl-md" : "rounded-bl-md"} bg-slate-100 text-slate-800 dark:bg-slate-200 dark:text-slate-900`}`}`}
+                      style={{ touchAction: "pan-y", userSelect: "none", WebkitUserSelect: "none", WebkitTouchCallout: "none", transform: "translate3d(0, 0, 0)", transition: "transform 160ms cubic-bezier(.2,.8,.2,1)" }}
+                      className={`relative touch-pan-y select-none [&_*]:select-none [&_*]:[-webkit-touch-callout:none] ${isImageOnlyMessage ? (isOwnMessage ? "ml-auto rounded-none bg-transparent p-0 text-white" : "mr-auto rounded-none bg-transparent p-0 text-white") : `rounded-3xl px-3 py-2.5 ${isOwnMessage ? `${bubbleTailClass} bg-blue-600 text-white` : `${continuesSequence ? continuesIntoNext ? "rounded-tl-md rounded-bl-md" : "rounded-tl-md" : "rounded-bl-md"} bg-slate-100 text-slate-800 dark:bg-slate-200 dark:text-slate-900`}`}`}
                       onPointerDown={(event) => { startReplySwipe(message.id, isOwnMessage, event); startMessageLongPress(message.id, event); }}
                       onPointerMove={(event) => moveReplySwipe(message.id, isOwnMessage, event)}
-                      onPointerUp={() => endReplySwipe(message.id)}
+                      onPointerUp={(event) => endReplySwipe(message.id, event)}
                       onPointerLeave={() => { if (!replySwipeRef.current?.active) endMessageLongPress(); }}
-                      onPointerCancel={() => endReplySwipe(message.id)}
+                      onPointerCancel={(event) => endReplySwipe(message.id, event)}
                       onContextMenu={(event) => { event.preventDefault(); openMessageDeletePanel(message.id, event.currentTarget); }}
                       onSelectStart={(event) => event.preventDefault()}
                       onCopy={(event) => event.preventDefault()}
