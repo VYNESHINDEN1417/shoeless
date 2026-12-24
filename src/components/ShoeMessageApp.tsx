@@ -190,12 +190,15 @@ function formatBytes(bytes: number) {
 function MessageAttachmentImage({ path, onDoubleTap, isNsfw = false }: { path: string; onDoubleTap: () => void; isNsfw?: boolean }) {
   const [dialogOpen, setDialogOpen] = useState(false);
   const [revealed, setRevealed] = useState(!isNsfw);
+  const [revealTapCount, setRevealTapCount] = useState(0);
+  const revealTapTimerRef = useRef<number | null>(null);
   const suppressNextClickRef = useRef(false);
   const lastTapRef = useRef<number | null>(null);
   const tapTimerRef = useRef<number | null>(null);
 
   useEffect(() => () => {
     if (tapTimerRef.current !== null) window.clearTimeout(tapTimerRef.current);
+    if (revealTapTimerRef.current !== null) window.clearTimeout(revealTapTimerRef.current);
   }, []);
 
   useEffect(() => {
@@ -216,7 +219,22 @@ function MessageAttachmentImage({ path, onDoubleTap, isNsfw = false }: { path: s
       suppressNextClickRef.current = false;
       return;
     }
-    if (isNsfw && !revealed) { setRevealed(true); return; }
+    if (isNsfw && !revealed) {
+      const nextCount = revealTapCount + 1;
+      setRevealTapCount(nextCount);
+      if (revealTapTimerRef.current !== null) window.clearTimeout(revealTapTimerRef.current);
+      if (nextCount >= 3) {
+        setRevealed(true);
+        setRevealTapCount(0);
+        revealTapTimerRef.current = null;
+      } else {
+        revealTapTimerRef.current = window.setTimeout(() => {
+          setRevealTapCount(0);
+          revealTapTimerRef.current = null;
+        }, 2000);
+      }
+      return;
+    }
     const now = Date.now();
     if (lastTapRef.current !== null && now - lastTapRef.current < 650) {
       if (tapTimerRef.current !== null) window.clearTimeout(tapTimerRef.current);
@@ -308,7 +326,7 @@ function MessageAttachmentImage({ path, onDoubleTap, isNsfw = false }: { path: s
           draggable={false}
           className={`max-h-72 max-w-full select-none rounded-sm object-contain transition-[filter] duration-300 ${isNsfw && !revealed ? "blur-xl" : "blur-0"}`}
         />
-        {isNsfw && !revealed ? <span className="pointer-events-none absolute inset-0 grid place-items-center bg-black/25 text-xs font-semibold tracking-wider text-white">18+ · TAP TO REVEAL</span> : null}
+        {isNsfw && !revealed ? <span className="pointer-events-none absolute inset-0 grid place-items-center bg-black/25 text-xs font-semibold tracking-wider text-white">{revealTapCount > 0 ? `18+ · TAP ${revealTapCount}/3` : "18+ · TAP 3 TIMES TO REVEAL"}</span> : null}
       </button>
       <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
         <DialogContent className="grid max-h-[96dvh] w-[96vw] max-w-6xl place-items-center border-0 bg-black/95 p-2 text-white sm:rounded-md">
