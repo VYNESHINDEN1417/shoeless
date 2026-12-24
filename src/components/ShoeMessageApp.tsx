@@ -375,7 +375,7 @@ function MessageAttachmentImage({ path, onDoubleTap, onExpire, isNsfw = false, i
   }
 
   return (
-    <div className={`relative my-2 flex w-fit max-w-full ${isOwnMessage ? "ml-auto justify-end" : "mr-auto justify-start"}`}>
+    <div className={`relative my-2 flex w-full max-w-full ${isOwnMessage ? "ml-auto justify-end" : "mr-auto justify-start"}`}>
       <button
         type="button"
         aria-label="Open image full screen or double-tap to heart"
@@ -1842,7 +1842,7 @@ export function ShoeMessageApp() {
                   ) : !isOwnMessage ? (
                     <span aria-hidden="true" className="size-9 shrink-0" />
                   ) : null}
-                  <div className={`max-w-[82%] ${isOwnMessage ? (isImageOnlyMessage ? "ml-auto flex w-fit flex-col items-end text-right" : "text-right") : "mr-auto"}`}>
+                  <div className={`max-w-[82%] ${isOwnMessage ? (isImageOnlyMessage ? "ml-auto flex w-full flex-col items-end text-right" : "text-right") : "mr-auto"}`}>
 
                     <div
                       style={{ touchAction: "pan-y", userSelect: "none", WebkitUserSelect: "none", WebkitTouchCallout: "none", transform: "translate3d(0, 0, 0)", transition: "transform 160ms cubic-bezier(.2,.8,.2,1)" }}
