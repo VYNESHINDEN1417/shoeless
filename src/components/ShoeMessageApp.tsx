@@ -1009,7 +1009,7 @@ export function ShoeMessageApp() {
       if (messageTapTimerRef.current !== null) window.clearTimeout(messageTapTimerRef.current);
       messageTapTimerRef.current = null;
       messageTapRef.current = null;
-      void toggleHeartReaction(messageId);
+      void toggleMessageReaction(messageId, "heart");
       return;
     }
 
