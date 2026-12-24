@@ -523,7 +523,7 @@ export function ShoeMessageApp() {
   const [screen, setScreen] = useState<Screen>("login");
 
   useEffect(() => {
-    if (screen !== "catalogue") return;
+    if (screen !== "catalogue" && screen !== "login") return;
 
     const html = document.documentElement;
     const body = document.body;
@@ -544,8 +544,8 @@ export function ShoeMessageApp() {
       }
     };
 
-    html.classList.add("catalogue-scroll-locked");
-    body.classList.add("catalogue-scroll-locked");
+    html.classList.add("catalogue-scroll-locked", "viewport-scroll-locked");
+    body.classList.add("catalogue-scroll-locked", "viewport-scroll-locked");
     html.style.setProperty("position", "fixed", "important");
     html.style.setProperty("inset", "0", "important");
     html.style.setProperty("width", "100%", "important");
@@ -577,8 +577,8 @@ export function ShoeMessageApp() {
       document.removeEventListener("wheel", stopPageMotion, true);
       document.removeEventListener("keydown", stopKeyboardScroll, true);
       window.removeEventListener("scroll", keepViewportAtOrigin, true);
-      html.classList.remove("catalogue-scroll-locked");
-      body.classList.remove("catalogue-scroll-locked");
+      html.classList.remove("catalogue-scroll-locked", "viewport-scroll-locked");
+      body.classList.remove("catalogue-scroll-locked", "viewport-scroll-locked");
       html.style.cssText = previous.htmlCssText;
       body.style.cssText = previous.bodyCssText;
     };
@@ -1615,11 +1615,11 @@ export function ShoeMessageApp() {
 
   if (screen === "login") {
     return (
-      <main className="login-page min-h-screen bg-background text-foreground">
-        <div className="grid min-h-screen lg:grid-cols-[1.12fr_0.88fr]">
+      <main className="login-page fixed inset-0 h-[100dvh] w-screen overflow-hidden bg-background text-foreground">
+        <div className="grid h-full min-h-0 grid-rows-[38%_62%] overflow-hidden lg:grid-cols-[1.12fr_0.88fr] lg:grid-rows-1">
           <section
             aria-label="Shoeshoe footwear collection"
-            className="relative flex min-h-[38dvh] items-center justify-center overflow-hidden border-b border-border bg-[#f2f0eb] px-5 py-7 sm:min-h-[44dvh] lg:min-h-screen lg:border-b-0 lg:border-r lg:px-10 lg:py-12"
+            className="relative flex min-h-0 min-w-0 items-center justify-center overflow-hidden border-b border-border bg-[#f2f0eb] px-4 py-2 sm:px-5 lg:min-h-0 lg:border-b-0 lg:border-r lg:px-10 lg:py-6"
           >
             <div className="absolute inset-0 bg-[radial-gradient(circle_at_50%_45%,rgba(255,255,255,0.95),rgba(242,240,235,0.2)_68%)]" />
             <div className="relative mx-auto flex w-full max-w-3xl flex-col items-center">
@@ -1671,9 +1671,9 @@ export function ShoeMessageApp() {
             </div>
           </section>
 
-          <section className="flex min-h-[62dvh] items-center justify-center px-5 py-8 sm:px-8 sm:py-12 lg:min-h-screen lg:px-10 xl:px-16">
+          <section className="flex min-h-0 min-w-0 items-center justify-center overflow-hidden px-4 py-2 sm:px-8 sm:py-4 lg:min-h-0 lg:px-10 lg:py-6 xl:px-16">
             <div className="w-full max-w-sm">
-              <div className="mb-7 text-center lg:mb-9">
+              <div className="mb-3 text-center sm:mb-4 lg:mb-7">
                 <p className="text-[11px] font-medium uppercase tracking-[0.2em] text-muted-foreground">
                   Private messages / personal space
                 </p>
@@ -1682,7 +1682,7 @@ export function ShoeMessageApp() {
               </div>
 
               <form
-                className="space-y-5 border border-border bg-card p-6 shadow-sm sm:p-8"
+                className="space-y-3 border border-border bg-card p-4 shadow-sm sm:space-y-4 sm:p-6 lg:p-8"
                 onSubmit={handleLogin}
               >
                 <div>
@@ -1738,7 +1738,7 @@ export function ShoeMessageApp() {
                   {isSending ? "Sending…" : "Login"}
                 </Button>
               </form>
-              <p className="mt-5 text-center text-[10px] uppercase tracking-[0.16em] text-muted-foreground">
+              <p className="mt-2 text-center text-[10px] uppercase tracking-[0.16em] text-muted-foreground">
                 Shoeshoe · Private by design
               </p>
             </div>
@@ -1750,9 +1750,9 @@ export function ShoeMessageApp() {
 
   if (screen === "catalogue") {
     return (
-      <div className="catalogue-screen fixed inset-0 h-[100dvh] w-screen touch-none overflow-hidden overscroll-none bg-background text-foreground">
-        <div className="mx-auto flex h-full max-w-7xl flex-col px-4 sm:px-7 lg:px-10">
-          <header className="flex h-12 items-center justify-between border-b border-border">
+      <div className="catalogue-screen fixed inset-0 h-[100dvh] min-h-0 w-screen touch-none overflow-hidden overscroll-none bg-background text-foreground">
+        <div className="mx-auto flex h-full min-h-0 max-w-7xl flex-col overflow-hidden px-4 sm:px-7 lg:px-10">
+          <header className="flex h-12 shrink-0 items-center justify-between border-b border-border">
             <div className="min-w-0"><span className="text-lg font-semibold lowercase tracking-normal">shoeshoe</span></div>
             <Button
               type="button"
@@ -1767,8 +1767,8 @@ export function ShoeMessageApp() {
             </Button>
           </header>
 
-          <main className="flex min-h-0 flex-1 flex-col overflow-hidden pb-3 pt-4 sm:pt-5">
-            <div className="mb-5 flex items-end justify-between gap-4 sm:mb-7">
+          <main className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden pb-3 pt-3 sm:pt-4">
+            <div className="mb-3 flex shrink-0 items-end justify-between gap-4 sm:mb-4">
               <div>
                 <p className="text-[11px] font-medium uppercase tracking-[0.16em] text-muted-foreground">
                   Everyday / canvas
@@ -1780,7 +1780,7 @@ export function ShoeMessageApp() {
 
             <ul className="grid min-h-0 min-w-0 flex-1 grid-cols-2 grid-rows-4 gap-x-3 gap-y-2 overflow-hidden sm:grid-cols-3 sm:grid-rows-3 sm:gap-x-5 lg:grid-cols-4 lg:grid-rows-2">
               {SHOE_MESSAGES.map((shoe) => (
-                <li key={shoe.shoeId} className="min-h-0 min-w-0 overflow-hidden">
+                <li key={shoe.shoeId} className="grid min-h-0 min-w-0 grid-rows-[minmax(0,1fr)_auto] overflow-hidden">
                   <Button
                     type="button"
                     variant="ghost"
