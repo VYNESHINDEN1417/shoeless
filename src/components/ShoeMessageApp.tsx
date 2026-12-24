@@ -280,14 +280,17 @@ function MessageAttachmentImage({ path, onDoubleTap, onExpire, isNsfw = false, i
     }, 650);
   }
   const [imageUrl, setImageUrl] = useState<string | null>(null);
+  const [fullImageUrl, setFullImageUrl] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [unavailable, setUnavailable] = useState(false);
   const [expired, setExpired] = useState(false);
 
   useEffect(() => {
     let active = true;
-    let objectUrl: string | null = null;
+    let thumbnailObjectUrl: string | null = null;
+    let fullImageObjectUrl: string | null = null;
     setImageUrl(null);
+    setFullImageUrl(null);
     setLoading(true);
     setUnavailable(false);
     setExpired(false);
@@ -298,11 +301,35 @@ function MessageAttachmentImage({ path, onDoubleTap, onExpire, isNsfw = false, i
     }
 
     void downloadImageAttachment(path)
-      .then((blob) => {
+      .then(async (blob) => {
         if (!active) return;
-        objectUrl = URL.createObjectURL(blob);
-        setImageUrl(objectUrl);
-        setLoading(false);
+        const bitmap = await createImageBitmap(blob);
+        try {
+          // Chat previews are capped at 480px on the longest edge. The original
+          // stays available separately for the intentional full-screen viewer.
+          const scale = Math.min(1, 480 / Math.max(bitmap.width, bitmap.height));
+          const canvas = document.createElement("canvas");
+          canvas.width = Math.max(1, Math.round(bitmap.width * scale));
+          canvas.height = Math.max(1, Math.round(bitmap.height * scale));
+          const context = canvas.getContext("2d");
+          if (!context) throw new Error("Thumbnail canvas unavailable.");
+          context.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+          const thumbnailBlob = await new Promise<Blob>((resolve, reject) => {
+            canvas.toBlob(
+              (result) => result ? resolve(result) : reject(new Error("Thumbnail encoding failed.")),
+              "image/webp",
+              0.68,
+            );
+          });
+          if (!active) return;
+          fullImageObjectUrl = URL.createObjectURL(blob);
+          thumbnailObjectUrl = URL.createObjectURL(thumbnailBlob);
+          setFullImageUrl(fullImageObjectUrl);
+          setImageUrl(thumbnailObjectUrl);
+          setLoading(false);
+        } finally {
+          bitmap.close();
+        }
       })
       .catch(() => {
         if (!active) return;
@@ -313,7 +340,8 @@ function MessageAttachmentImage({ path, onDoubleTap, onExpire, isNsfw = false, i
 
     return () => {
       active = false;
-      if (objectUrl) URL.revokeObjectURL(objectUrl);
+      if (thumbnailObjectUrl) URL.revokeObjectURL(thumbnailObjectUrl);
+      if (fullImageObjectUrl) URL.revokeObjectURL(fullImageObjectUrl);
     };
   }, [path, isNsfw, nsfwExpiresAt]);
 
@@ -338,7 +366,7 @@ function MessageAttachmentImage({ path, onDoubleTap, onExpire, isNsfw = false, i
   }
 
   return (
-    <div className={`relative my-2 flex w-full max-w-full ${isOwnMessage ? "justify-end" : "justify-start"}`}>
+    <div className={`relative my-2 ml-auto flex w-fit max-w-full ${isOwnMessage ? "justify-end" : "mr-auto justify-start"}`}>
       <button
         type="button"
         aria-label="Open image full screen or double-tap to heart"
@@ -362,7 +390,7 @@ function MessageAttachmentImage({ path, onDoubleTap, onExpire, isNsfw = false, i
         <DialogContent className="grid max-h-[96dvh] w-[96vw] max-w-6xl place-items-center border-0 bg-black/95 p-2 text-white sm:rounded-md">
           <DialogTitle className="sr-only">Image attachment</DialogTitle>
           <img
-            src={imageUrl}
+            src={fullImageUrl ?? imageUrl}
             alt="Full-size image attachment"
             className="max-h-[88dvh] max-w-full object-contain"
           />
@@ -1776,7 +1804,7 @@ export function ShoeMessageApp() {
                   ) : !isOwnMessage ? (
                     <span aria-hidden="true" className="size-9 shrink-0" />
                   ) : null}
-                  <div className={`max-w-[82%] ${isOwnMessage ? "text-right" : "mr-auto"}`}>
+                  <div className={`max-w-[82%] ${isOwnMessage ? (isImageOnlyMessage ? "ml-auto flex w-fit flex-col items-end text-right" : "text-right") : "mr-auto"}`}>
                     {!continuesSequence ? (
                       <p className="mb-1 text-[11px] text-muted-foreground">
                         {isOwnMessage ? `You · ${activeAccount}` : message.sender_id.startsWith("222222:") ? "222222" : "042521"}
