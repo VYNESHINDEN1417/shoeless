@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ClipboardEvent, type DragEvent, type FormEvent } from "react";
+import { useEffect, useMemo, useRef, useState, type ClipboardEvent, type DragEvent, type FormEvent } from "react";
 import { ArrowLeft, Check, Copy, Download, Footprints, Heart, Settings as Gear, LoaderCircle, Paperclip, Send, Trash2, X, Plus, Camera, Image as ImageIcon, Mic, Smile, ThumbsUp, Square, Pencil, RefreshCw } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
@@ -1390,26 +1390,44 @@ export function ShoeMessageApp() {
     }
   }
 
-  const deletedMessageIds = new Set(messages.map(parseDeleteEvent).filter((event): event is { messageId: string } => Boolean(event)).map((event) => event.messageId));
-  const latestEditByMessageId = new Map<string, ReturnType<typeof parseEditEvent>>();
-  for (const eventRow of messages) {
-    const editEvent = parseEditEvent(eventRow);
-    if (editEvent) latestEditByMessageId.set(editEvent.messageId, editEvent);
-  }
-  const visibleMessages = messages
-    .filter((message) => !parseReactionEvent(message) && !parseEditEvent(message) && !parseDeleteEvent(message))
-    .map((message) => {
-      if (deletedMessageIds.has(message.id)) return { ...message, content: "Deleted a message", shoe_id: null, attachment_path: null, attachment_expires_at: null };
-      const editEvent = latestEditByMessageId.get(message.id);
-      return editEvent ? { ...message, content: encodeReplyContent(editEvent.body, editEvent.replyToId) } : message;
-    });
+  const { deletedMessageIds, visibleMessages, visibleMessageById, reactions, reactionsByMessageId } = useMemo(() => {
+    const deletedIds = new Set<string>();
+    const latestEditByMessageId = new Map<string, ReturnType<typeof parseEditEvent>>();
+    for (const eventRow of messages) {
+      const deleteEvent = parseDeleteEvent(eventRow);
+      if (deleteEvent) deletedIds.add(deleteEvent.messageId);
+      const editEvent = parseEditEvent(eventRow);
+      if (editEvent) latestEditByMessageId.set(editEvent.messageId, editEvent);
+    }
+    const visible = messages
+      .filter((message) => !parseReactionEvent(message) && !parseEditEvent(message) && !parseDeleteEvent(message))
+      .map((message) => {
+        if (deletedIds.has(message.id)) return { ...message, content: "Deleted a message", shoe_id: null, attachment_path: null, attachment_expires_at: null };
+        const editEvent = latestEditByMessageId.get(message.id);
+        return editEvent ? { ...message, content: encodeReplyContent(editEvent.body, editEvent.replyToId) } : message;
+      });
+    const byId = new Map(visible.map((message) => [message.id, message]));
+    const activeReactions = getActiveReactions(messages);
+    const reactionsById = new Map<string, typeof activeReactions>();
+    for (const reaction of activeReactions) {
+      const group = reactionsById.get(reaction.message_id);
+      if (group) group.push(reaction);
+      else reactionsById.set(reaction.message_id, [reaction]);
+    }
+    return {
+      deletedMessageIds: deletedIds,
+      visibleMessages: visible,
+      visibleMessageById: byId,
+      reactions: activeReactions,
+      reactionsByMessageId: reactionsById,
+    };
+  }, [messages]);
   const conversationPartnerName = activeAccount === "222222" ? "MAMI" : "DADI";
   const formattedConversationSize = conversationSize
     ? formatBytes(conversationSize.total_bytes)
     : conversationSizeLoading
       ? "Calculating…"
       : "Unavailable";
-  const reactions = getActiveReactions(messages);
   const partnerReadTimestamp = partnerLastSeen ? new Date(partnerLastSeen).getTime() : Number.NaN;
   const lastSeenMessageId = visibleMessages.reduce<string | null>((lastSeenId, message) => {
     const messageAccount = message.sender_id.startsWith("222222:") ? "222222" : "042521";
@@ -1808,10 +1826,10 @@ export function ShoeMessageApp() {
               const isDeletedMessage = deletedMessageIds.has(message.id);
               const parsedReply = parseReplyContent(message.content);
               const displayedText = message.shoe_id !== null ? SHOE_MESSAGES.find((shoe) => shoe.shoeId === message.shoe_id)?.text ?? "Unknown shoe code" : parsedReply.body;
-              const quotedMessage = parsedReply.replyToId ? visibleMessages.find((item) => item.id === parsedReply.replyToId) ?? null : null;
+              const quotedMessage = parsedReply.replyToId ? visibleMessageById.get(parsedReply.replyToId) ?? null : null;
               const quotedBody = quotedMessage ? parseReplyContent(quotedMessage.content).body : "";
               const isImageOnlyMessage = message.attachment_path !== null && parsedReply.body === "Image attachment";
-              const messageReactions = reactions.filter((reaction) => reaction.message_id === message.id);
+              const messageReactions = reactionsByMessageId.get(message.id) ?? [];
               const ownHeart = messageReactions.some((reaction) => reaction.sender_id === activeAccount && reaction.reaction === "heart");
               const heartingAccounts = new Set(messageReactions.filter((reaction) => reaction.reaction === "heart").map((reaction) => getMessageAccountId(reaction.sender_id)));
               const isMutualHeart = heartingAccounts.size >= 2;
@@ -1940,7 +1958,7 @@ export function ShoeMessageApp() {
             <input ref={imageInputRef} type="file" accept="image/jpeg,image/png,image/webp" aria-label="Choose from gallery" className="sr-only" onChange={(event) => { setSelectedImageIsNsfw(false); handleImageSelection(event); }} />
             <input ref={cameraInputRef} type="file" accept="image/*" capture="environment" aria-label="Take a photo" className="sr-only" onChange={(event) => { setSelectedImageIsNsfw(false); handleImageSelection(event); }} />
             <input ref={fileInputRef} type="file" aria-label="Attach a file" className="sr-only" onChange={handleImageSelection} />
-            {replyTargetId ? (() => { const target = visibleMessages.find((item) => item.id === replyTargetId); if (!target) return null; const targetBody = parseReplyContent(target.content).body; const targetPreview = target.attachment_path ? (/\.(jpe?g|png|webp)$/i.test(target.attachment_path) ? "Photo" : "File attachment") : targetBody; return <div className="flex items-center gap-2 rounded-2xl border border-white/10 bg-slate-800/90 px-3 py-2 text-white/80"><div className="min-w-0 flex-1 border-l-[3px] border-[#a9bbff]/80 pl-2 opacity-75"><p className="text-[10px] font-semibold">{getMessageAccountId(target.sender_id) === activeAccount ? "You" : getMessageAccountId(target.sender_id)}</p><p className="truncate text-xs">{targetPreview}</p></div><button type="button" aria-label="Cancel reply" onClick={() => setReplyTargetId(null)} className="grid size-7 shrink-0 place-items-center rounded-full text-white/70 hover:bg-white/10"><X className="size-4" /></button></div>; })() : null}
+            {replyTargetId ? (() => { const target = visibleMessageById.get(replyTargetId); if (!target) return null; const targetBody = parseReplyContent(target.content).body; const targetPreview = target.attachment_path ? (/\.(jpe?g|png|webp)$/i.test(target.attachment_path) ? "Photo" : "File attachment") : targetBody; return <div className="flex items-center gap-2 rounded-2xl border border-white/10 bg-slate-800/90 px-3 py-2 text-white/80"><div className="min-w-0 flex-1 border-l-[3px] border-[#a9bbff]/80 pl-2 opacity-75"><p className="text-[10px] font-semibold">{getMessageAccountId(target.sender_id) === activeAccount ? "You" : getMessageAccountId(target.sender_id)}</p><p className="truncate text-xs">{targetPreview}</p></div><button type="button" aria-label="Cancel reply" onClick={() => setReplyTargetId(null)} className="grid size-7 shrink-0 place-items-center rounded-full text-white/70 hover:bg-white/10"><X className="size-4" /></button></div>; })() : null}
             {selectedImage ? (
               <div className="relative flex min-w-0 items-center gap-3 overflow-hidden rounded-full border border-white/10 bg-slate-800/95 py-2 pl-2.5 pr-2.5 text-white shadow-lg">
                 {previewUrl && selectedImage.type.startsWith("image/") ? (
