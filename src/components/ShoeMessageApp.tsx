@@ -1082,7 +1082,7 @@ export function ShoeMessageApp() {
     const messageRect = target.getBoundingClientRect();
     const panelWidth = Math.min(304, window.innerWidth - 16);
     const panelHeight = 56;
-    const left = Math.max(8, Math.min(window.innerWidth - panelWidth - 8, messageRect.left + messageRect.width / 2 - panelWidth / 2));
+    const left = Math.max(8, Math.min(window.innerWidth - panelWidth - 8, messageRect.right - panelWidth));
     const spaceBelow = window.innerHeight - messageRect.bottom;
     const placeAbove = spaceBelow < panelHeight + 12 && messageRect.top >= panelHeight + 12;
     const preferredTop = placeAbove ? messageRect.top - panelHeight - 8 : messageRect.bottom + 8;
