@@ -1106,6 +1106,7 @@ export function ShoeMessageApp() {
       return;
     }
     setSelectedImage(file);
+    setSelectedImageIsNsfw(false);
     setUploadedImagePath(null);
     setAttachmentError("");
   }
