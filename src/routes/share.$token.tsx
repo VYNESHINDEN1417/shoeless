@@ -25,6 +25,29 @@ function SharedImagePage() {
   const [status, setStatus] = useState<"loading" | "ready" | "unavailable">("loading");
 
   useEffect(() => {
+    const html = document.documentElement;
+    const body = document.body;
+    html.classList.add("viewport-scroll-locked");
+    body.classList.add("viewport-scroll-locked");
+
+    const preventTouchScroll = (event: TouchEvent) => {
+      if (event.cancelable) event.preventDefault();
+    };
+    const preventWheelScroll = (event: WheelEvent) => {
+      if (event.cancelable) event.preventDefault();
+    };
+    window.addEventListener("touchmove", preventTouchScroll, { passive: false });
+    window.addEventListener("wheel", preventWheelScroll, { passive: false });
+
+    return () => {
+      html.classList.remove("viewport-scroll-locked");
+      body.classList.remove("viewport-scroll-locked");
+      window.removeEventListener("touchmove", preventTouchScroll);
+      window.removeEventListener("wheel", preventWheelScroll);
+    };
+  }, []);
+
+  useEffect(() => {
     let active = true;
     let objectUrl: string | null = null;
 
@@ -78,7 +101,7 @@ function SharedImagePage() {
   }, [token]);
 
   return (
-    <main className="flex min-h-screen flex-col bg-[#EAF4FF] text-slate-900">
+    <main className="fixed inset-0 flex h-[100dvh] w-screen flex-col overflow-hidden overscroll-none bg-[#EAF4FF] text-slate-900">
       <header className="flex h-14 shrink-0 items-center justify-between border-b border-[#D7E8F8] px-3">
         <Link to="/" className="inline-flex size-10 items-center justify-center rounded-full text-slate-700 transition-colors hover:bg-[#DCEEFF]" aria-label="Go to Shoeless">
           <ArrowLeft className="size-5" />
@@ -87,7 +110,7 @@ function SharedImagePage() {
         <span className="size-10" />
       </header>
 
-      <section className="flex flex-1 flex-col items-center justify-center gap-5 px-4 py-8">
+      <section className="flex min-h-0 min-w-0 flex-1 flex-col items-center justify-center gap-3 overflow-hidden px-4 py-3">
         {status === "loading" ? (
           <div role="status" className="flex items-center gap-3 text-sm text-slate-500">
             <LoaderCircle className="size-5 animate-spin" />
@@ -101,10 +124,10 @@ function SharedImagePage() {
           </div>
         ) : imageUrl ? (
           <>
-            <div className="flex min-h-[42vh] max-h-[68vh] w-full items-center justify-center">
-              <img src={imageUrl} alt="Shared image" className="max-h-[64vh] max-w-full rounded-lg object-contain shadow-[0_10px_28px_rgba(15,23,42,0.38)]" draggable={false} />
+            <div className="flex min-h-0 min-w-0 w-full flex-1 items-center justify-center overflow-hidden">
+              <img src={imageUrl} alt="Shared image" className="block max-h-full max-w-full rounded-lg object-contain shadow-[0_10px_28px_rgba(15,23,42,0.38)]" draggable={false} />
             </div>
-            <div aria-label="Image actions" className="flex w-full max-w-sm items-center justify-center gap-3 rounded-2xl border border-[#D7E8F8] bg-white p-3 shadow-sm">
+            <div aria-label="Image actions" className="flex w-full max-w-sm shrink-0 items-center justify-center gap-3 rounded-2xl border border-[#D7E8F8] bg-white p-3 shadow-sm">
               <a href={imageUrl} download={fileName} className="inline-flex min-h-11 flex-1 items-center justify-center gap-2 rounded-xl bg-slate-900 px-4 text-sm font-semibold text-white transition-colors hover:bg-slate-700">
                 <Download className="size-4" />
                 Download
