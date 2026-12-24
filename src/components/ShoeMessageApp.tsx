@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ClipboardEvent, type DragEvent, type FormEvent } from "react";
-import { ArrowLeft, Check, Copy, Footprints, Heart, Settings as Gear, LoaderCircle, Paperclip, Send, Trash2, X, Plus, Camera, Image as ImageIcon, Mic, Smile, ThumbsUp, Square, Pencil, RefreshCw } from "lucide-react";
+import { ArrowLeft, Check, Copy, Download, Footprints, Heart, Settings as Gear, LoaderCircle, Paperclip, Send, Trash2, X, Plus, Camera, Image as ImageIcon, Mic, Smile, ThumbsUp, Square, Pencil, RefreshCw } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
@@ -387,13 +387,26 @@ function MessageAttachmentImage({ path, onDoubleTap, onExpire, isNsfw = false, i
         {isNsfw ? <span className="pointer-events-none absolute bottom-2 left-1/2 -translate-x-1/2 rounded-full bg-black/80 px-2.5 py-1 text-[10px] font-semibold tabular-nums tracking-wide text-white shadow">{nsfwRemainingMs <= 0 ? "EXPIRED" : `EXPIRES IN ${nsfwCountdown}`}</span> : null}
       </button>
       <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
-        <DialogContent className="grid max-h-[96dvh] w-[96vw] max-w-6xl place-items-center border-0 bg-black/95 p-2 text-white sm:rounded-md">
-          <DialogTitle className="sr-only">Image attachment</DialogTitle>
-          <img
-            src={fullImageUrl ?? imageUrl}
-            alt="Full-size image attachment"
-            className="max-h-[88dvh] max-w-full object-contain"
-          />
+        <DialogContent className="!fixed !inset-0 !left-0 !top-0 !z-[100] !h-[100dvh] !w-screen !max-w-none !translate-x-0 !translate-y-0 !rounded-none !border-0 !bg-black !p-0 text-white [&>button]:right-4 [&>button]:top-4 [&>button]:z-[102] [&>button]:rounded-full [&>button]:bg-white/10 [&>button]:p-2 [&>button]:text-white [&>button]:opacity-100 [&>button]:hover:bg-white/20">
+          <DialogTitle className="sr-only">Full-screen image viewer</DialogTitle>
+          <div className="relative flex h-full w-full items-center justify-center bg-black">
+            <img
+              src={fullImageUrl ?? imageUrl}
+              alt="Full-size image attachment"
+              className="max-h-full max-w-full select-none object-contain"
+              draggable={false}
+            />
+            <a
+              href={fullImageUrl ?? imageUrl}
+              download={path.split("/").pop() || "shoeshoe-image"}
+              aria-label="Download image"
+              title="Download image"
+              onClick={(event) => event.stopPropagation()}
+              className="absolute right-16 top-4 z-[102] inline-flex size-10 items-center justify-center rounded-full bg-white/10 text-white shadow-lg backdrop-blur-sm transition-colors hover:bg-white/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
+            >
+              <Download aria-hidden="true" className="size-5" />
+            </a>
+          </div>
         </DialogContent>
       </Dialog>
     </div>
