@@ -530,32 +530,64 @@ export function ShoeMessageApp() {
     const previous = {
       htmlOverflow: html.style.overflow,
       htmlHeight: html.style.height,
+      htmlPosition: html.style.position,
+      htmlWidth: html.style.width,
+      htmlInset: html.style.inset,
       htmlOverscroll: html.style.overscrollBehavior,
       bodyOverflow: body.style.overflow,
       bodyHeight: body.style.height,
-      bodyOverscroll: body.style.overscrollBehavior,
       bodyPosition: body.style.position,
       bodyWidth: body.style.width,
+      bodyInset: body.style.inset,
+      bodyMargin: body.style.margin,
+      bodyOverscroll: body.style.overscrollBehavior,
+    };
+
+    const stopTouchScroll = (event: TouchEvent) => event.preventDefault();
+    const stopWheelScroll = (event: WheelEvent) => event.preventDefault();
+    const stopKeyboardScroll = (event: KeyboardEvent) => {
+      if (["ArrowUp", "ArrowDown", "PageUp", "PageDown", "Home", "End", " "].includes(event.key)) {
+        event.preventDefault();
+      }
     };
 
     html.style.overflow = "hidden";
     html.style.height = "100%";
+    html.style.position = "fixed";
+    html.style.width = "100%";
+    html.style.inset = "0";
     html.style.overscrollBehavior = "none";
     body.style.overflow = "hidden";
     body.style.height = "100%";
-    body.style.overscrollBehavior = "none";
     body.style.position = "fixed";
     body.style.width = "100%";
+    body.style.inset = "0";
+    body.style.margin = "0";
+    body.style.overscrollBehavior = "none";
+
+    document.addEventListener("touchmove", stopTouchScroll, { passive: false, capture: true });
+    document.addEventListener("wheel", stopWheelScroll, { passive: false, capture: true });
+    document.addEventListener("keydown", stopKeyboardScroll, true);
+
+    window.scrollTo(0, 0);
 
     return () => {
+      document.removeEventListener("touchmove", stopTouchScroll, true);
+      document.removeEventListener("wheel", stopWheelScroll, true);
+      document.removeEventListener("keydown", stopKeyboardScroll, true);
       html.style.overflow = previous.htmlOverflow;
       html.style.height = previous.htmlHeight;
+      html.style.position = previous.htmlPosition;
+      html.style.width = previous.htmlWidth;
+      html.style.inset = previous.htmlInset;
       html.style.overscrollBehavior = previous.htmlOverscroll;
       body.style.overflow = previous.bodyOverflow;
       body.style.height = previous.bodyHeight;
-      body.style.overscrollBehavior = previous.bodyOverscroll;
       body.style.position = previous.bodyPosition;
       body.style.width = previous.bodyWidth;
+      body.style.inset = previous.bodyInset;
+      body.style.margin = previous.bodyMargin;
+      body.style.overscrollBehavior = previous.bodyOverscroll;
     };
   }, [screen]);
   const [username, setUsername] = useState("");
