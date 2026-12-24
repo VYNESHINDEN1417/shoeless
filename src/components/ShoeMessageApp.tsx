@@ -74,6 +74,7 @@ function sortMessages(messages: ShoeMessageRow[]) {
 const REACTION_EVENT_PREFIX = "__SHOESHOE_REACTION__:";
 const EDIT_EVENT_PREFIX = "__SHOESHOE_EDIT__:";
 const REPLY_EVENT_PREFIX = "__SHOESHOE_REPLY__:";
+const DELETE_EVENT_PREFIX = "__SHOESHOE_DELETE__:";
 const NSFW_ATTACHMENT_PREFIX = "__SHOESHOE_NSFW__:";
 function parseReplyContent(content: string) {
   const isNsfw = content.startsWith(NSFW_ATTACHMENT_PREFIX);
@@ -93,6 +94,14 @@ function parseEditEvent(message: ShoeMessageRow) {
     }
   } catch { /* malformed edit event */ }
   return null;
+}
+
+function parseDeleteEvent(message: ShoeMessageRow) {
+  if (message.shoe_id !== null || message.attachment_path !== null || !message.content.startsWith(DELETE_EVENT_PREFIX)) return null;
+  try {
+    const parsed = JSON.parse(message.content.slice(DELETE_EVENT_PREFIX.length)) as { messageId?: string };
+    return typeof parsed.messageId === "string" ? { messageId: parsed.messageId } : null;
+  } catch { return null; }
 }
 
 function parseReactionEvent(message: ShoeMessageRow) {
@@ -941,24 +950,24 @@ export function ShoeMessageApp() {
       if (storageError) throw storageError;
     }
 
-    const { data: deletedMessage, error: messageError } = await supabase
-      .from("shoe_messages")
-      .delete()
-      .eq("id", messageId)
-      .select("id")
-      .maybeSingle();
-
-    if (messageError) throw messageError;
-    if (!deletedMessage) {
-      const { data: remainingMessage, error: verifyError } = await supabase
+    const original = messages.find((item) => item.id === messageId);
+    if (!original) return;
+    const alreadyDeleted = messages.some((item) => parseDeleteEvent(item)?.messageId === messageId);
+    if (!alreadyDeleted) {
+      const { data, error } = await supabase
         .from("shoe_messages")
-        .select("id")
-        .eq("id", messageId)
-        .maybeSingle();
-      if (verifyError) throw verifyError;
-      if (remainingMessage) throw new Error("Supabase did not confirm that the message row was deleted. Check permissions and retry.");
+        .insert({
+          content: `${DELETE_EVENT_PREFIX}${JSON.stringify({ messageId })}`,
+          shoe_id: null,
+          sender_id: senderId,
+          attachment_path: null,
+          conversation_id: original.conversation_id,
+        })
+        .select("id, content, shoe_id, sender_id, created_at, attachment_path, attachment_expires_at, conversation_id")
+        .single();
+      if (error || !data) throw error ?? new Error("The deletion marker could not be saved.");
+      setMessages((current) => mergeMessages(current, [data]));
     }
-    setMessages((current) => current.filter((item) => item.id !== messageId));
   }
 
   async function deleteMessage(message: ShoeMessageRow) {
@@ -1382,14 +1391,16 @@ export function ShoeMessageApp() {
     }
   }
 
+  const deletedMessageIds = new Set(messages.map(parseDeleteEvent).filter((event): event is { messageId: string } => Boolean(event)).map((event) => event.messageId));
   const latestEditByMessageId = new Map<string, ReturnType<typeof parseEditEvent>>();
   for (const eventRow of messages) {
     const editEvent = parseEditEvent(eventRow);
     if (editEvent) latestEditByMessageId.set(editEvent.messageId, editEvent);
   }
   const visibleMessages = messages
-    .filter((message) => !parseReactionEvent(message) && !parseEditEvent(message))
+    .filter((message) => !parseReactionEvent(message) && !parseEditEvent(message) && !parseDeleteEvent(message))
     .map((message) => {
+      if (deletedMessageIds.has(message.id)) return { ...message, content: "Deleted a message", shoe_id: null, attachment_path: null, attachment_expires_at: null };
       const editEvent = latestEditByMessageId.get(message.id);
       return editEvent ? { ...message, content: encodeReplyContent(editEvent.body, editEvent.replyToId) } : message;
     });
@@ -1795,6 +1806,7 @@ export function ShoeMessageApp() {
                 ? continuesIntoNext ? "rounded-tr-md rounded-br-md" : "rounded-tr-md"
                 : continuesIntoNext ? "rounded-br-md" : "rounded-br-md";
               const showReceivedAvatar = !isOwnMessage && !continuesSequence;
+              const isDeletedMessage = deletedMessageIds.has(message.id);
               const parsedReply = parseReplyContent(message.content);
               const displayedText = message.shoe_id !== null ? SHOE_MESSAGES.find((shoe) => shoe.shoeId === message.shoe_id)?.text ?? "Unknown shoe code" : parsedReply.body;
               const quotedMessage = parsedReply.replyToId ? visibleMessages.find((item) => item.id === parsedReply.replyToId) ?? null : null;
@@ -1851,11 +1863,11 @@ export function ShoeMessageApp() {
                       onDragStart={(event) => event.preventDefault()}
                       onClick={() => handleMessageTap(message.id)}
                     >
-                      {openDeletePanelMessageId === message.id ? (
+                      {!isDeletedMessage && openDeletePanelMessageId === message.id ? (
                         <MessageDeletePanel above={deletePanelAbove} isOwnMessage={isOwnMessage} onReact={(reaction) => void toggleMessageReaction(message.id, reaction)} onCopy={() => void copyMessage(message)} onEdit={() => beginMessageEdit(message)} onDelete={() => deleteMessage(message)} onClose={() => setOpenDeletePanelMessageId(null)} />
                       ) : null}
-                      {quotedMessage ? <div className="mb-2 max-w-full rounded-2xl border-l-[3px] border-current/60 bg-black/10 px-3 py-2 text-left opacity-75"><p className="text-[10px] font-semibold opacity-90">{getMessageAccountId(quotedMessage.sender_id) === activeAccount ? "You" : getMessageAccountId(quotedMessage.sender_id)}</p><p className="line-clamp-2 break-words text-xs opacity-90">{quotedMessage.attachment_path ? (/\.(jpe?g|png|webp)$/i.test(quotedMessage.attachment_path) ? "Photo" : "File attachment") : quotedBody}</p></div> : null}
-                      {message.attachment_path ? (
+                      {!isDeletedMessage && quotedMessage ? <div className="mb-2 max-w-full rounded-2xl border-l-[3px] border-current/60 bg-black/10 px-3 py-2 text-left opacity-75"><p className="text-[10px] font-semibold opacity-90">{getMessageAccountId(quotedMessage.sender_id) === activeAccount ? "You" : getMessageAccountId(quotedMessage.sender_id)}</p><p className="line-clamp-2 break-words text-xs opacity-90">{quotedMessage.attachment_path ? (/\.(jpe?g|png|webp)$/i.test(quotedMessage.attachment_path) ? "Photo" : "File attachment") : quotedBody}</p></div> : null}
+                      {isDeletedMessage ? <p className="py-1 text-sm italic text-muted-foreground">Deleted a message</p> : message.attachment_path ? (
                         <>
                           {/\.(jpe?g|png|webp)$/i.test(message.attachment_path)
                             ? <MessageAttachmentImage path={message.attachment_path} isNsfw={parsedReply.isNsfw} isOwnMessage={isOwnMessage} createdAt={message.created_at} onExpire={() => queueExpiredImageDeletion(message)} onDoubleTap={() => void toggleMessageReaction(message.id, "heart")} />
@@ -1865,10 +1877,10 @@ export function ShoeMessageApp() {
                       ) : message.attachment_expires_at ? (
                         <p className="my-1 text-[10px] italic text-muted-foreground">Attachment expired and was automatically deleted after 2 hours.</p>
                       ) : null}
-                      {!isImageOnlyMessage ? (
+                      {!isDeletedMessage && !isImageOnlyMessage ? (
                         <p className="whitespace-pre-wrap break-words text-sm">{displayedText}</p>
                       ) : null}
-                      {messageReactions.length > 0 ? (
+                      {!isDeletedMessage && messageReactions.length > 0 ? (
                         <div className="absolute bottom-[5px] right-[-3px] z-20 flex translate-y-1/2 items-center gap-1">
                           {(["heart", "laugh", "like"] as const).map((reactionType) => {
                             const matching = messageReactions.filter((reaction) => reaction.reaction === reactionType);
