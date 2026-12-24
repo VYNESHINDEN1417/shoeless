@@ -1843,11 +1843,7 @@ export function ShoeMessageApp() {
                     <span aria-hidden="true" className="size-9 shrink-0" />
                   ) : null}
                   <div className={`max-w-[82%] ${isOwnMessage ? (isImageOnlyMessage ? "ml-auto flex w-fit flex-col items-end text-right" : "text-right") : "mr-auto"}`}>
-                    {!continuesSequence ? (
-                      <p className="mb-1 text-[11px] text-muted-foreground">
-                        {isOwnMessage ? `You · ${activeAccount}` : message.sender_id.startsWith("222222:") ? "222222" : "042521"}
-                      </p>
-                    ) : null}
+
                     <div
                       style={{ touchAction: "pan-y", userSelect: "none", WebkitUserSelect: "none", WebkitTouchCallout: "none", transform: "translate3d(0, 0, 0)", transition: "transform 160ms cubic-bezier(.2,.8,.2,1)" }}
                       className={`relative touch-pan-y select-none [&_*]:select-none [&_*]:[-webkit-touch-callout:none] ${isImageOnlyMessage ? (isOwnMessage ? "ml-auto rounded-none bg-transparent p-0 text-white" : "mr-auto rounded-none bg-transparent p-0 text-white") : `rounded-3xl px-3 py-2.5 ${isOwnMessage ? `${bubbleTailClass} bg-blue-600 text-white` : `${continuesSequence ? continuesIntoNext ? "rounded-tl-md rounded-bl-md" : "rounded-tl-md" : "rounded-bl-md"} bg-slate-100 text-slate-800 dark:bg-slate-200 dark:text-slate-900`}`}`}
