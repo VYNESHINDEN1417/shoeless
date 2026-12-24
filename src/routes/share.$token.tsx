@@ -78,9 +78,9 @@ function SharedImagePage() {
   }, [token]);
 
   return (
-    <main className="flex min-h-screen flex-col bg-white text-slate-900">
-      <header className="flex h-14 shrink-0 items-center justify-between border-b border-slate-200 px-3">
-        <Link to="/" className="inline-flex size-10 items-center justify-center rounded-full text-slate-700 transition-colors hover:bg-slate-100" aria-label="Go to Shoeless">
+    <main className="flex min-h-screen flex-col bg-[#EAF4FF] text-slate-900">
+      <header className="flex h-14 shrink-0 items-center justify-between border-b border-[#D7E8F8] px-3">
+        <Link to="/" className="inline-flex size-10 items-center justify-center rounded-full text-slate-700 transition-colors hover:bg-[#DCEEFF]" aria-label="Go to Shoeless">
           <ArrowLeft className="size-5" />
         </Link>
         <span className="text-sm font-semibold">Shared image</span>
@@ -101,10 +101,10 @@ function SharedImagePage() {
           </div>
         ) : imageUrl ? (
           <>
-            <div className="flex min-h-[42vh] max-h-[68vh] w-full max-w-3xl items-center justify-center overflow-hidden rounded-xl bg-slate-50 p-3">
+            <div className="flex min-h-[42vh] max-h-[68vh] w-full max-w-3xl items-center justify-center overflow-hidden rounded-xl bg-[#F5FAFF] p-3">
               <img src={imageUrl} alt="Shared image" className="max-h-[64vh] max-w-full rounded-sm object-contain" draggable={false} />
             </div>
-            <div aria-label="Image actions" className="flex w-full max-w-sm items-center justify-center gap-3 rounded-2xl border border-slate-200 bg-white p-3 shadow-sm">
+            <div aria-label="Image actions" className="flex w-full max-w-sm items-center justify-center gap-3 rounded-2xl border border-[#D7E8F8] bg-white p-3 shadow-sm">
               <a href={imageUrl} download={fileName} className="inline-flex min-h-11 flex-1 items-center justify-center gap-2 rounded-xl bg-slate-900 px-4 text-sm font-semibold text-white transition-colors hover:bg-slate-700">
                 <Download className="size-4" />
                 Download
