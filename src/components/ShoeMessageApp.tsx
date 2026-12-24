@@ -813,7 +813,6 @@ export function ShoeMessageApp() {
           } else {
             setMessages((current) => mergeMessages(current, [payload.new as ShoeMessageRow]));
           }
-          void refreshConversationSize();
         },
       )
       .subscribe((status) => {
