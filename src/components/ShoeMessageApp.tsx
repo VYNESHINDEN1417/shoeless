@@ -1762,7 +1762,7 @@ export function ShoeMessageApp() {
 
   if (screen === "catalogue") {
     return (
-      <div className="fixed inset-0 h-[100dvh] w-screen touch-none overflow-hidden overscroll-none bg-background text-foreground">
+      <div className="catalogue-screen fixed inset-0 h-[100dvh] w-screen touch-none overflow-hidden overscroll-none bg-background text-foreground">
         <div className="mx-auto flex h-full max-w-7xl flex-col px-4 sm:px-7 lg:px-10">
           <header className="flex h-12 items-center justify-between border-b border-border">
             <div className="min-w-0"><span className="text-lg font-semibold lowercase tracking-normal">shoeshoe</span></div>
