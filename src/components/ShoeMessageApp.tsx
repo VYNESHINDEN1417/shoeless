@@ -401,7 +401,7 @@ function MessageAttachmentFile({ path }: { path: string }) {
   return <div className="my-2 flex items-center gap-2 rounded-md border border-current/20 bg-background/10 p-2 text-left"><Paperclip className="size-4 shrink-0" /><span className="max-w-48 truncate text-xs">{fileName}</span>{url ? <a href={url} download={fileName} className="ml-auto text-xs font-semibold underline">Download</a> : <span className="ml-auto text-xs">Loading…</span>}</div>;
 }
 
-function MessageDeletePanel({ onDelete, onClose }: { onDelete: () => Promise<void>; onClose: () => void }) {
+function MessageDeletePanel({ above, onDelete, onClose }: { above: boolean; onDelete: () => Promise<void>; onClose: () => void }) {
   const [deleting, setDeleting] = useState(false);
   const [deleteError, setDeleteError] = useState("");
   return (
@@ -456,6 +456,7 @@ export function ShoeMessageApp() {
   const messageLongPressTimerRef = useRef<number | null>(null);
   const suppressMessageClickRef = useRef(false);
   const [openDeletePanelMessageId, setOpenDeletePanelMessageId] = useState<string | null>(null);
+  const [deletePanelAbove, setDeletePanelAbove] = useState(false);
   const reactionLocksRef = useRef<Set<string>>(new Set());
   const [reply, setReply] = useState("");
   const [replyTargetId, setReplyTargetId] = useState<string | null>(null);
@@ -895,8 +896,18 @@ export function ShoeMessageApp() {
     endMessageLongPress();
   }
 
+  function openMessageDeletePanel(messageId: string, target: HTMLElement) {
+    const messageRect = target.getBoundingClientRect();
+    const listRect = messagesRef.current?.getBoundingClientRect();
+    const availableBelow = (listRect?.bottom ?? window.innerHeight) - messageRect.bottom;
+    const availableAbove = messageRect.top - (listRect?.top ?? 0);
+    setDeletePanelAbove(availableBelow < 68 && availableAbove >= 68);
+    setOpenDeletePanelMessageId(messageId);
+  }
+
   function startMessageLongPress(messageId: string, event: React.PointerEvent<HTMLDivElement>) {
     if (event.pointerType === "mouse" && event.button !== 0) return;
+    const target = event.currentTarget;
     if (messageLongPressTimerRef.current !== null) window.clearTimeout(messageLongPressTimerRef.current);
     messageLongPressTimerRef.current = window.setTimeout(() => {
       suppressMessageClickRef.current = true;
@@ -905,7 +916,7 @@ export function ShoeMessageApp() {
         if (messageTapTimerRef.current !== null) window.clearTimeout(messageTapTimerRef.current);
         messageTapTimerRef.current = null;
       }
-      setOpenDeletePanelMessageId(messageId);
+      openMessageDeletePanel(messageId, target);
       messageLongPressTimerRef.current = null;
     }, 550);
   }
@@ -1627,11 +1638,11 @@ export function ShoeMessageApp() {
                       onPointerUp={() => endReplySwipe(message.id)}
                       onPointerLeave={() => { if (!replySwipeRef.current?.active) endMessageLongPress(); }}
                       onPointerCancel={() => endReplySwipe(message.id)}
-                      onContextMenu={(event) => { event.preventDefault(); setOpenDeletePanelMessageId(message.id); }}
+                      onContextMenu={(event) => { event.preventDefault(); openMessageDeletePanel(message.id, event.currentTarget); }}
                       onClick={() => handleMessageTap(message.id)}
                     >
                       {openDeletePanelMessageId === message.id ? (
-                        <MessageDeletePanel onDelete={() => deleteMessage(message)} onClose={() => setOpenDeletePanelMessageId(null)} />
+                        <MessageDeletePanel above={deletePanelAbove} onDelete={() => deleteMessage(message)} onClose={() => setOpenDeletePanelMessageId(null)} />
                       ) : null}
                       {quotedMessage ? <div className="mb-2 max-w-full rounded-2xl border-l-[3px] border-current/60 bg-black/10 px-3 py-2 text-left opacity-75"><p className="text-[10px] font-semibold opacity-90">{getMessageAccountId(quotedMessage.sender_id) === activeAccount ? "You" : getMessageAccountId(quotedMessage.sender_id)}</p><p className="line-clamp-2 break-words text-xs opacity-90">{quotedMessage.attachment_path ? (/\.(jpe?g|png|webp)$/i.test(quotedMessage.attachment_path) ? "Photo" : "File attachment") : quotedBody}</p></div> : null}
                       {message.attachment_path ? (
