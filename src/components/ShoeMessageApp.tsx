@@ -315,7 +315,7 @@ function MessageAttachmentImage({ path, onDoubleTap, isNsfw = false, isOwnMessag
         type="button"
         aria-label="Open image full screen or double-tap to heart"
         onClick={handleImageTap}
-        className={`block max-w-full touch-manipulation cursor-zoom-in overflow-hidden focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring ${isOwnMessage ? "rounded-lg border-2 border-black" : "rounded-sm"}`}
+        className="block max-w-full touch-manipulation cursor-zoom-in overflow-visible rounded-sm focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
       >
         <img
           src={imageUrl}
@@ -324,7 +324,8 @@ function MessageAttachmentImage({ path, onDoubleTap, isNsfw = false, isOwnMessag
           height={480}
           loading="lazy"
           draggable={false}
-          className={`max-h-72 max-w-full select-none rounded-sm object-contain transition-[filter] duration-300 ${isNsfw && !revealed ? "blur-xl" : "blur-0"}`}
+          style={{ filter: `${isNsfw && !revealed ? "blur(16px) " : ""}${isOwnMessage ? "drop-shadow(1px 0 0 #000) drop-shadow(-1px 0 0 #000) drop-shadow(0 1px 0 #000) drop-shadow(0 -1px 0 #000) drop-shadow(1px 1px 0 #000) drop-shadow(-1px -1px 0 #000) drop-shadow(1px -1px 0 #000) drop-shadow(-1px 1px 0 #000)" : ""}` }}
+          className="max-h-72 max-w-full select-none rounded-sm object-contain transition-[filter] duration-300"
         />
         {isNsfw && !revealed ? <span className="pointer-events-none absolute inset-0 grid place-items-center bg-black/25 text-xs font-semibold tracking-wider text-white">{revealTapCount > 0 ? `18+ · TAP ${revealTapCount}/3` : "18+ · TAP 3 TIMES TO REVEAL"}</span> : null}
       </button>
