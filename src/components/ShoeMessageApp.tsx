@@ -1941,14 +1941,14 @@ export function ShoeMessageApp() {
           </Button>
         </header>
 
-        <main className="flex min-h-0 flex-1 flex-col pt-2">
+        <main className="flex min-h-0 flex-1 flex-col pt-0">
           {(visibleMessages.length > 0 || loadingMessages || conversationError) ? (
           <div
             ref={messagesRef}
             role="log"
             aria-label="Conversation messages"
             aria-live="polite"
-            className="-mr-8 flex min-h-0 w-[calc(100%+2rem)] flex-1 flex-col gap-0 overflow-x-hidden overflow-y-auto overscroll-contain pl-3 pr-8 pb-10 pt-5"
+            className="-mr-8 flex min-h-0 w-[calc(100%+2rem)] flex-1 flex-col gap-0 overflow-y-auto overscroll-contain pl-3 pr-8 pb-10 pt-5"
           >
             {loadingMessages && visibleMessages.length === 0 ? (
               <p className="m-auto text-sm text-muted-foreground">Loading conversation…</p>
