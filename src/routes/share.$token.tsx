@@ -103,7 +103,7 @@ function SharedImagePage() {
 
       let { data: share, error: shareError } = await supabase
         .from("shoe_messages")
-        .select("id, content, attachment_path, attachment_expires_at, sender_id, conversation_id")
+        .select("id, content, attachment_path, attachment_expires_at, sender_id, conversation_id, created_at")
         .like("content", `${IMAGE_SHARE_EVENT_PREFIX}${token}:%`)
         .maybeSingle();
 
@@ -111,7 +111,7 @@ function SharedImagePage() {
       if (!share && !shareError) {
         const legacy = await supabase
           .from("shoe_messages")
-          .select("id, content, attachment_path, attachment_expires_at, sender_id, conversation_id")
+          .select("id, content, attachment_path, attachment_expires_at, sender_id, conversation_id, created_at")
           .eq("content", `${IMAGE_SHARE_EVENT_PREFIX}${token}`)
           .maybeSingle();
         share = legacy.data;
@@ -125,7 +125,14 @@ function SharedImagePage() {
         return;
       }
 
-      const parsedExpiry = share.attachment_expires_at ? new Date(share.attachment_expires_at).getTime() : null;
+      const metadata = share.content.slice(IMAGE_SHARE_EVENT_PREFIX.length).split(":");
+      const encodedMinutes = Number(metadata[2]);
+      const createdAt = new Date(share.created_at).getTime();
+      const fallbackExpiry = [5, 10, 15, 30, 60, 120, 240].includes(encodedMinutes) && Number.isFinite(createdAt)
+        ? createdAt + encodedMinutes * 60_000
+        : null;
+      const storedExpiry = share.attachment_expires_at ? new Date(share.attachment_expires_at).getTime() : null;
+      const parsedExpiry = storedExpiry !== null && Number.isFinite(storedExpiry) ? storedExpiry : fallbackExpiry;
       if (parsedExpiry !== null && (!Number.isFinite(parsedExpiry) || parsedExpiry <= Date.now())) {
         setUnavailableMessage("This image link has expired.");
         setStatus("unavailable");
