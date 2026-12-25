@@ -1939,7 +1939,7 @@ export function ShoeMessageApp() {
             role="log"
             aria-label="Conversation messages"
             aria-live="polite"
-            className={`flex min-h-0 flex-1 flex-col gap-0 overflow-y-auto overscroll-contain pl-3 pr-8 ${visibleMessages.length > 0 ? "border-y border-border py-5" : ""}`}
+            className={`-mr-8 flex min-h-0 w-[calc(100%+2rem)] flex-1 flex-col gap-0 overflow-y-auto overscroll-contain pl-3 pr-8 ${visibleMessages.length > 0 ? "border-y border-border py-5" : ""}`}
           >
             {loadingMessages && visibleMessages.length === 0 ? (
               <p className="m-auto text-sm text-muted-foreground">Loading conversation…</p>
