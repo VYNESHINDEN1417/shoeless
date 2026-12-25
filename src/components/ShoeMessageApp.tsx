@@ -1939,7 +1939,7 @@ export function ShoeMessageApp() {
             role="log"
             aria-label="Conversation messages"
             aria-live="polite"
-            className={`flex min-h-0 flex-1 flex-col gap-0 overflow-y-auto overscroll-contain px-3 ${visibleMessages.length > 0 ? "border-y border-border py-5" : ""}`}
+            className={`flex min-h-0 flex-1 flex-col gap-0 overflow-y-auto overscroll-contain pl-3 pr-9 ${visibleMessages.length > 0 ? "border-y border-border py-5" : ""}`}
           >
             {loadingMessages && visibleMessages.length === 0 ? (
               <p className="m-auto text-sm text-muted-foreground">Loading conversation…</p>
@@ -2018,7 +2018,7 @@ export function ShoeMessageApp() {
                     <span aria-hidden="true" className="size-9 shrink-0" />
                   ) : null}
                   <div
-                    style={{ width: "fit-content", maxWidth: "82%", marginLeft: isOwnMessage ? "auto" : 0, marginRight: isOwnMessage ? 0 : "auto", display: "flex", flexDirection: "column", alignItems: isOwnMessage ? "flex-end" : "flex-start", textAlign: isOwnMessage ? "right" : "left" }}
+                    style={{ width: "fit-content", maxWidth: "82%", marginLeft: isOwnMessage ? "auto" : 0, marginRight: isOwnMessage && isImageOnlyMessage ? -24 : isOwnMessage ? 0 : "auto", display: "flex", flexDirection: "column", alignItems: isOwnMessage ? "flex-end" : "flex-start", textAlign: isOwnMessage ? "right" : "left" }}
                     className={`w-fit max-w-[82%] ${!isOwnMessage ? "mr-auto" : "ml-auto"}`}>
 
                     <div
