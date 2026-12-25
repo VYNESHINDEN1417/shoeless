@@ -79,6 +79,8 @@ const DELETE_EVENT_PREFIX = "__SHOESHOE_DELETE__:";
 const NSFW_ATTACHMENT_PREFIX = "__SHOESHOE_NSFW__:";
 const IMAGE_SHARE_EVENT_PREFIX = "__SHOESHOE_IMAGE_SHARE__:";
 const IMAGE_SHARE_DOWNLOAD_EVENT_PREFIX = "__SHOESHOE_IMAGE_DOWNLOAD__:";
+const PUBLIC_UPLOAD_SESSION_PREFIX = "__SHOESHOE_PUBLIC_UPLOAD_SESSION__:";
+const PUBLIC_UPLOAD_FILE_PREFIX = "__SHOESHOE_PUBLIC_UPLOAD_FILE__:";
 function parseReplyContent(content: string) {
   const isNsfw = content.startsWith(NSFW_ATTACHMENT_PREFIX);
   const normalized = isNsfw ? content.slice(NSFW_ATTACHMENT_PREFIX.length) : content;
@@ -690,6 +692,9 @@ export function ShoeMessageApp() {
   const [partnerStatus, setPartnerStatus] = useState("Checking...");
   const [partnerLastSeen, setPartnerLastSeen] = useState<string | null>(null);
   const [conversationSettingsOpen, setConversationSettingsOpen] = useState(false);
+  const [creatingUploadLink, setCreatingUploadLink] = useState(false);
+  const [uploadLink, setUploadLink] = useState("");
+  const [uploadLinkError, setUploadLinkError] = useState("");
   const [conversationInfoSearchOpen, setConversationInfoSearchOpen] = useState(false);
   const [conversationInfoSearch, setConversationInfoSearch] = useState("");
   const [pendingExpiryDeletions, setPendingExpiryDeletions] = useState<PendingExpiryDeletion[]>(() => {
@@ -1059,7 +1064,7 @@ export function ShoeMessageApp() {
   const previousScreenRef = useRef<Screen | null>(null);
 
   useEffect(() => {
-    const lastVisibleMessage = [...messages].reverse().find((message) => !parseReactionEvent(message) && !isImageShareEvent(message) && !isImageShareDownloadEvent(message));
+    const lastVisibleMessage = [...messages].reverse().find((message) => !parseReactionEvent(message) && !isImageShareEvent(message) && !isImageShareDownloadEvent(message) && !message.content.startsWith(PUBLIC_UPLOAD_SESSION_PREFIX) && !message.content.startsWith(PUBLIC_UPLOAD_FILE_PREFIX));
     const nextLastVisibleMessageId = lastVisibleMessage?.id ?? null;
     const enteringConversation = screen === "conversation" && previousScreenRef.current !== "conversation";
     if (
@@ -1457,6 +1462,36 @@ export function ShoeMessageApp() {
     setScreen("conversation");
   }
 
+  async function createPublicUploadLink() {
+    if (!senderId || creatingUploadLink) return;
+    setCreatingUploadLink(true);
+    setUploadLinkError("");
+    setUploadLink("");
+    try {
+      const token = crypto.randomUUID();
+      const { error } = await supabase.from("shoe_messages").insert({
+        content: `${PUBLIC_UPLOAD_SESSION_PREFIX}${token}`,
+        shoe_id: null,
+        sender_id: senderId,
+        attachment_path: null,
+        conversation_id: activeConversationId,
+      });
+      if (error) throw error;
+      const link = `${window.location.origin}/upload/${token}`;
+      setUploadLink(link);
+      try {
+        await navigator.clipboard.writeText(link);
+        setUploadLinkError("Upload link copied. It accepts one file up to 50 MB and expires after 24 hours.");
+      } catch {
+        setUploadLinkError("Link created. Copy the link shown below. It accepts one file up to 50 MB and expires after 24 hours.");
+      }
+    } catch (error) {
+      setUploadLinkError(error instanceof Error ? error.message : "The upload link could not be created.");
+    } finally {
+      setCreatingUploadLink(false);
+    }
+  }
+
   async function copyConversationLink(accountId: "042521" | "222222") {
     setShareLinkError("");
     setShareLinkCopied(false);
@@ -1786,6 +1821,25 @@ export function ShoeMessageApp() {
                 <span className="tabular-nums">{formatBytes(conversationSize.database_bytes)} · {formatBytes(conversationSize.attachment_bytes)}</span>
               </div>
             ) : null}
+            <div className="space-y-2 border-t border-border pt-4">
+              <div className="space-y-1">
+                <p className="text-sm font-medium">Public file upload</p>
+                <p className="text-xs text-muted-foreground">Create a private upload session link that anyone can use to send you one file without opening this conversation.</p>
+                <Button type="button" className="w-full" disabled={creatingUploadLink} onClick={() => void createPublicUploadLink()}>
+                  {creatingUploadLink ? <LoaderCircle aria-hidden="true" className="mr-2 size-4 animate-spin" /> : <Plus aria-hidden="true" className="mr-2 size-4" />}
+                  Generate new upload link
+                </Button>
+                {uploadLink ? (
+                  <div className="flex items-center gap-2 rounded-lg border border-border bg-muted/40 p-2">
+                    <span className="min-w-0 flex-1 break-all text-xs">{uploadLink}</span>
+                    <Button type="button" size="icon" variant="outline" aria-label="Copy upload link" onClick={() => void navigator.clipboard.writeText(uploadLink)}>
+                      <Copy aria-hidden="true" className="size-4" />
+                    </Button>
+                  </div>
+                ) : null}
+                {uploadLinkError ? <p role="status" className="text-xs text-muted-foreground">{uploadLinkError}</p> : null}
+              </div>
+            </div>
             <div className="space-y-3 border-t border-border pt-4">
               <div className="space-y-2">
                 <p className="text-sm font-medium">Expired image deletion recovery</p>
