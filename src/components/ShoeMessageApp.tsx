@@ -1129,7 +1129,7 @@ export function ShoeMessageApp() {
     const { data, error } = await supabase
       .from("shoe_messages")
       .insert({
-        content: `${IMAGE_SHARE_EVENT_PREFIX}${token}`,
+        content: `${IMAGE_SHARE_EVENT_PREFIX}${token}:${downloadLimit}`,
         shoe_id: null,
         sender_id: senderId,
         attachment_path: path,
