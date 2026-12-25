@@ -400,7 +400,7 @@ function MessageAttachmentImage({ path, onDoubleTap, onExpire, isNsfw = false, i
           alt="Attached image"
           loading="lazy"
           draggable={false}
-          style={{ width: "auto", height: "auto", boxShadow: "0 10px 28px rgba(15, 23, 42, 0.38)", filter: `${isNsfw && !revealed ? "blur(16px) " : ""}${isOwnMessage && (!isNsfw || revealed) ? "drop-shadow(1px 0 0 #000) drop-shadow(-1px 0 0 #000) drop-shadow(0 1px 0 #000) drop-shadow(0 -1px 0 #000) drop-shadow(1px 1px 0 #000) drop-shadow(-1px -1px 0 #000) drop-shadow(1px -1px 0 #000) drop-shadow(-1px 1px 0 #000)" : ""}` }}
+          style={{ width: "auto", height: "auto", boxShadow: "0 10px 28px rgba(15, 23, 42, 0.38)", filter: `${isNsfw && !revealed ? "blur(16px) " : ""}${isOwnMessage && (!isNsfw || revealed) ? "drop-shadow(0 0 1px #000)" : ""}` }}
           className="block h-auto w-auto max-h-72 max-w-full select-none rounded-lg object-contain transition-[filter] duration-300"
         />
         {isNsfw && !revealed ? <span className="pointer-events-none absolute inset-0 grid place-items-center bg-black/25 text-xs font-semibold tracking-wider text-white">{revealTapCount > 0 ? `18+ · TAP ${revealTapCount}/3` : "18+ · TAP 3 TIMES TO REVEAL"}</span> : null}
