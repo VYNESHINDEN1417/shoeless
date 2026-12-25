@@ -521,7 +521,7 @@ function MessageDeletePanel({ position, isOwnMessage, showShareAction, canShareI
             <section>
               <p className="mb-2 text-sm font-medium">Link expiration</p>
               <div className="grid grid-cols-4 gap-2">
-                {[{ label: "30 min", value: 30 }, { label: "1 hr", value: 60 }, { label: "2 hr", value: 120 }, { label: "4 hr", value: 240 }].map((option) => (
+                {[{ label: "5 min", value: 5 }, { label: "10 min", value: 10 }, { label: "15 min", value: 15 }, { label: "30 min", value: 30 }, { label: "1 hr", value: 60 }, { label: "2 hr", value: 120 }, { label: "4 hr", value: 240 }].map((option) => (
                   <button key={option.value} type="button" aria-pressed={expiresInMinutes === option.value} onClick={() => setExpiresInMinutes(option.value)} className={`rounded-lg border px-2 py-2 text-xs font-semibold transition-colors ${expiresInMinutes === option.value ? "border-primary bg-primary text-primary-foreground" : "border-border bg-background hover:bg-accent"}`}>{option.label}</button>
                 ))}
               </div>
@@ -1976,7 +1976,7 @@ export function ShoeMessageApp() {
             <Gear aria-hidden="true" className="size-4" />
           </Button>
         </header>
-        <div aria-hidden="true" className="pointer-events-none relative z-20 h-0 shrink-0">
+        <div aria-hidden="true" className="pointer-events-none relative z-0 h-0 shrink-0">
           <div className="absolute left-1/2 top-0 h-px w-screen -translate-x-1/2 bg-[#171717]" />
           <div className="absolute left-1/2 top-px h-3 w-screen -translate-x-1/2 bg-gradient-to-b from-black/25 via-black/10 to-transparent" />
         </div>
