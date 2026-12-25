@@ -1671,7 +1671,9 @@ export function ShoeMessageApp() {
 
   if (screen === "conversation" && conversationSettingsOpen) {
     const conversationPhotos = [...visibleMessages]
-      .filter((message) => Boolean(message.attachment_path && /\.(jpe?g|png|webp)$/i.test(message.attachment_path)))
+      // Image uploads use UUID-based paths; older image records may not retain
+      // a recognizable filename extension. Generic files are isolated under files/.
+      .filter((message) => Boolean(message.attachment_path && !message.attachment_path.startsWith("files/")))
       .reverse();
     return (
       <div className="flex h-dvh flex-col bg-background text-foreground">
