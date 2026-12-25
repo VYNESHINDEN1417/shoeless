@@ -562,6 +562,7 @@ function ConversationGalleryThumbnail({ path }: { path: string }) {
   useEffect(() => {
     let active = true;
     let objectUrl: string | null = null;
+    let fullObjectUrl: string | null = null;
     void downloadImageAttachment(path).then(async (blob) => {
       if (!active) return;
       const bitmap = await createImageBitmap(blob);
@@ -579,7 +580,8 @@ function ConversationGalleryThumbnail({ path }: { path: string }) {
         if (!active) return;
         objectUrl = URL.createObjectURL(thumbnail);
         setImageUrl(objectUrl);
-        setFullImageUrl(URL.createObjectURL(blob));
+        fullObjectUrl = URL.createObjectURL(blob);
+        setFullImageUrl(fullObjectUrl);
       } finally {
         bitmap.close();
       }
@@ -589,6 +591,7 @@ function ConversationGalleryThumbnail({ path }: { path: string }) {
     return () => {
       active = false;
       if (objectUrl) URL.revokeObjectURL(objectUrl);
+      if (fullObjectUrl) URL.revokeObjectURL(fullObjectUrl);
     };
   }, [path]);
   return (
