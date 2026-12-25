@@ -75,6 +75,10 @@ function SharedImagePage() {
       setRemainingMs(remaining);
       if (remaining <= 0) {
         setUnavailableMessage("This image link has expired.");
+        setImageUrl((current) => {
+          if (current) URL.revokeObjectURL(current);
+          return null;
+        });
         setStatus("unavailable");
       }
     };
@@ -127,6 +131,10 @@ function SharedImagePage() {
         setStatus("unavailable");
         return;
       }
+      // Start the visible countdown as soon as the share record is read, not
+      // after the full image download finishes on this device.
+      setExpiresAt(parsedExpiry);
+      setRemainingMs(parsedExpiry === null ? null : Math.max(0, parsedExpiry - Date.now()));
 
       const suffix = share.content.slice(IMAGE_SHARE_EVENT_PREFIX.length).split(":");
       const parsedLimit = Number(suffix[1]);
@@ -155,6 +163,11 @@ function SharedImagePage() {
         .download(path);
 
       if (!active) return;
+      if (parsedExpiry !== null && Date.now() >= parsedExpiry) {
+        setUnavailableMessage("This image link has expired.");
+        setStatus("unavailable");
+        return;
+      }
       if (downloadError || !blob) {
         setStatus("unavailable");
         return;
@@ -162,8 +175,6 @@ function SharedImagePage() {
 
       objectUrl = URL.createObjectURL(blob);
       setFileName(path.split("/").pop() || "shoeshoe-image");
-      setExpiresAt(parsedExpiry);
-      setRemainingMs(parsedExpiry === null ? null : Math.max(0, parsedExpiry - Date.now()));
       setDownloadLimit(limit);
       setDownloadCount(currentDownloads);
       setShareRecord({ id: share.id, sender_id: share.sender_id, conversation_id: share.conversation_id });
