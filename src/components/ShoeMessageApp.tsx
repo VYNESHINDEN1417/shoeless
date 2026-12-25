@@ -1907,7 +1907,7 @@ export function ShoeMessageApp() {
         }}
       />
       <div className="relative mx-auto flex h-full min-h-0 w-full max-w-3xl flex-col px-4 sm:px-7">
-        <header className="relative flex h-12 shrink-0 items-center justify-between border-b-0 after:pointer-events-none after:absolute after:bottom-0 after:left-1/2 after:h-px after:w-screen after:-translate-x-1/2 after:bg-border/80 after:shadow-[0_2px_6px_rgba(0,0,0,0.16)] after:content-['']">
+        <header className="relative flex h-12 shrink-0 items-center justify-between border-b-0 after:pointer-events-none after:absolute after:bottom-0 after:left-1/2 after:h-px after:w-screen after:-translate-x-1/2 after:bg-border/80 after:shadow-[0_4px_12px_rgba(0,0,0,0.30)] after:content-['']">
           <Button
             type="button"
             variant="ghost"
@@ -1948,7 +1948,7 @@ export function ShoeMessageApp() {
             role="log"
             aria-label="Conversation messages"
             aria-live="polite"
-            className={`-mr-8 flex min-h-0 w-[calc(100%+2rem)] flex-1 flex-col gap-0 overflow-y-auto overscroll-contain pl-3 pr-8 ${visibleMessages.length > 0 ? "border-y border-border py-5" : ""}`}
+            className={`-mr-8 flex min-h-0 w-[calc(100%+2rem)] flex-1 flex-col gap-0 overflow-y-auto overscroll-contain pl-3 pr-8 ${visibleMessages.length > 0 ? "border-b border-border py-5" : ""}`}
           >
             {loadingMessages && visibleMessages.length === 0 ? (
               <p className="m-auto text-sm text-muted-foreground">Loading conversation…</p>
