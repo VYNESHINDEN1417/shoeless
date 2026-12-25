@@ -393,7 +393,7 @@ function MessageAttachmentImage({ path, onDoubleTap, onExpire, isNsfw = false, i
         aria-label="Open image full screen or double-tap to heart"
         data-message-image-hitbox="true"
         onClick={handleImageTap}
-        className="block w-fit max-w-full touch-manipulation cursor-zoom-in overflow-visible rounded-lg p-0 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
+        className="relative z-50 block w-fit max-w-full touch-manipulation cursor-zoom-in overflow-visible rounded-lg p-0 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
       >
         <img
           src={imageUrl}
@@ -1939,7 +1939,7 @@ export function ShoeMessageApp() {
             role="log"
             aria-label="Conversation messages"
             aria-live="polite"
-            className={`flex min-h-0 flex-1 flex-col gap-0 overflow-y-auto overscroll-contain pl-3 pr-9 ${visibleMessages.length > 0 ? "border-y border-border py-5" : ""}`}
+            className={`flex min-h-0 flex-1 flex-col gap-0 overflow-y-auto overscroll-contain pl-3 pr-16 ${visibleMessages.length > 0 ? "border-y border-border py-5" : ""}`}
           >
             {loadingMessages && visibleMessages.length === 0 ? (
               <p className="m-auto text-sm text-muted-foreground">Loading conversation…</p>
@@ -2002,7 +2002,7 @@ export function ShoeMessageApp() {
                     </div>
                   ) : null}
                   <article
-                  style={isOwnMessage && isImageOnlyMessage ? { justifyContent: "flex-end" } : undefined}
+                  style={isOwnMessage && isImageOnlyMessage ? { justifyContent: "flex-end", position: "relative", zIndex: 50 } : undefined}
                   className={`relative flex w-full items-end gap-2 ${spotlightMessageId === message.id ? "z-30" : ""} ${isOwnMessage ? "justify-end" : "justify-start"}`}
                 >
                   {showReceivedAvatar ? (
@@ -2018,7 +2018,7 @@ export function ShoeMessageApp() {
                     <span aria-hidden="true" className="size-9 shrink-0" />
                   ) : null}
                   <div
-                    style={{ width: "fit-content", maxWidth: "82%", marginLeft: isOwnMessage ? "auto" : 0, marginRight: isOwnMessage && isImageOnlyMessage ? -24 : isOwnMessage ? 0 : "auto", display: "flex", flexDirection: "column", alignItems: isOwnMessage ? "flex-end" : "flex-start", textAlign: isOwnMessage ? "right" : "left" }}
+                    style={{ width: "fit-content", maxWidth: "82%", marginLeft: isOwnMessage ? "auto" : 0, marginRight: isOwnMessage && isImageOnlyMessage ? -52 : isOwnMessage ? 0 : "auto", display: "flex", flexDirection: "column", alignItems: isOwnMessage ? "flex-end" : "flex-start", textAlign: isOwnMessage ? "right" : "left" }}
                     className={`w-fit max-w-[82%] ${!isOwnMessage ? "mr-auto" : "ml-auto"}`}>
 
                     <div
