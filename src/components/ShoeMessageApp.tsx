@@ -1907,7 +1907,7 @@ export function ShoeMessageApp() {
         }}
       />
       <div className="relative mx-auto flex h-full min-h-0 w-full max-w-3xl flex-col px-4 sm:px-7">
-        <header className="relative flex h-12 shrink-0 items-center justify-between border-b-0 after:pointer-events-none after:absolute after:bottom-0 after:left-1/2 after:h-px after:w-screen after:-translate-x-1/2 after:bg-border/80 after:shadow-[0_14px_28px_-7px_rgba(0,0,0,0.98),0_8px_16px_-5px_rgba(0,0,0,0.85)] after:content-['']">
+        <header className="relative z-10 flex h-12 shrink-0 items-center justify-between border-b-0">
           <Button
             type="button"
             variant="ghost"
@@ -1940,8 +1940,11 @@ export function ShoeMessageApp() {
             <Gear aria-hidden="true" className="size-4" />
           </Button>
         </header>
+        <div aria-hidden="true" className="pointer-events-none relative z-20 h-0 shrink-0">
+          <div className="absolute left-1/2 top-0 h-px w-screen -translate-x-1/2 bg-border/90 shadow-[0_12px_24px_8px_rgba(0,0,0,0.95),0_6px_14px_4px_rgba(0,0,0,0.8)]" />
+        </div>
 
-        <main className="flex min-h-0 flex-1 flex-col pt-0">
+        <main className="relative z-0 flex min-h-0 flex-1 flex-col pt-0">
           {(visibleMessages.length > 0 || loadingMessages || conversationError) ? (
           <div
             ref={messagesRef}
