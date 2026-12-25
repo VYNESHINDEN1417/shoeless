@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type ClipboardEvent, type DragEvent, type FormEvent } from "react";
 import { createPortal } from "react-dom";
-import { ArrowLeft, Check, Copy, Download, Footprints, Heart, Settings as Gear, LoaderCircle, Paperclip, Send, Trash2, X, Plus, Camera, Image as ImageIcon, Mic, Smile, ThumbsUp, Square, Pencil, RefreshCw, Share2 } from "lucide-react";
+import { ArrowLeft, Check, Copy, Download, Footprints, Heart, Settings as Gear, LoaderCircle, Paperclip, Send, Trash2, X, Plus, Camera, Image as ImageIcon, Mic, Smile, ThumbsUp, Square, Pencil, RefreshCw, Share2, Search } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
@@ -557,6 +557,8 @@ function MessageDeletePanel({ position, isOwnMessage, showShareAction, canShareI
 
 function ConversationGalleryThumbnail({ path }: { path: string }) {
   const [imageUrl, setImageUrl] = useState<string | null>(null);
+  const [fullImageUrl, setFullImageUrl] = useState<string | null>(null);
+  const [viewerOpen, setViewerOpen] = useState(false);
   useEffect(() => {
     let active = true;
     let objectUrl: string | null = null;
@@ -577,6 +579,7 @@ function ConversationGalleryThumbnail({ path }: { path: string }) {
         if (!active) return;
         objectUrl = URL.createObjectURL(thumbnail);
         setImageUrl(objectUrl);
+        setFullImageUrl(URL.createObjectURL(blob));
       } finally {
         bitmap.close();
       }
@@ -589,9 +592,25 @@ function ConversationGalleryThumbnail({ path }: { path: string }) {
     };
   }, [path]);
   return (
-    <div className="aspect-square overflow-hidden rounded-md bg-muted/70">
-      {imageUrl ? <img src={imageUrl} alt="Shared conversation photo" loading="lazy" className="h-full w-full object-cover" /> : <div className="grid h-full w-full place-items-center text-muted-foreground"><ImageIcon className="size-5 opacity-50" /></div>}
-    </div>
+    <>
+      <button type="button" aria-label="Open shared photo" onClick={() => setViewerOpen(true)} disabled={!imageUrl}
+        className="group relative aspect-square overflow-hidden rounded-md bg-muted/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+        {imageUrl ? <img src={imageUrl} alt="Shared conversation photo" loading="lazy" className="h-full w-full object-cover transition-transform duration-200 group-hover:scale-[1.03]" /> : <span className="grid h-full w-full place-items-center text-muted-foreground"><ImageIcon className="size-5 opacity-50" /></span>}
+      </button>
+      <Dialog open={viewerOpen} onOpenChange={setViewerOpen}>
+        <DialogContent className="!fixed !inset-0 !left-0 !top-0 !z-[120] !h-[100dvh] !w-screen !max-w-none !translate-x-0 !translate-y-0 !rounded-none !border-0 !bg-[#EAF4FF] !p-0 [&>button]:hidden">
+          <DialogTitle className="sr-only">Shared photo</DialogTitle>
+          <div className="flex h-full flex-col items-center justify-center gap-4 p-4">
+            <button type="button" onClick={() => setViewerOpen(false)} aria-label="Close image viewer" className="absolute right-4 top-4 z-10 grid size-10 place-items-center rounded-full bg-white/80 text-slate-800 shadow"><X className="size-5" /></button>
+            {fullImageUrl ? <img src={fullImageUrl} alt="Full-size shared conversation photo" className="max-h-[78dvh] max-w-full rounded-md object-contain shadow-xl" /> : <span className="text-sm text-slate-600">Loading photo…</span>}
+            <div className="flex items-center gap-3 rounded-full bg-white/90 px-4 py-2 shadow">
+              {fullImageUrl ? <a href={fullImageUrl} download={path.split("/").pop() || "shoeless-image"} className="text-sm font-medium text-slate-800">Download</a> : null}
+              {fullImageUrl ? <a href={fullImageUrl} target="_blank" rel="noreferrer" className="text-sm font-medium text-slate-800">Open image</a> : null}
+            </div>
+          </div>
+        </DialogContent>
+      </Dialog>
+    </>
   );
 }
 
@@ -668,6 +687,8 @@ export function ShoeMessageApp() {
   const [partnerStatus, setPartnerStatus] = useState("Checking...");
   const [partnerLastSeen, setPartnerLastSeen] = useState<string | null>(null);
   const [conversationSettingsOpen, setConversationSettingsOpen] = useState(false);
+  const [conversationInfoSearchOpen, setConversationInfoSearchOpen] = useState(false);
+  const [conversationInfoSearch, setConversationInfoSearch] = useState("");
   const [pendingExpiryDeletions, setPendingExpiryDeletions] = useState<PendingExpiryDeletion[]>(() => {
     try {
       const stored = window.localStorage.getItem(PENDING_EXPIRY_DELETIONS_KEY);
@@ -1699,7 +1720,27 @@ export function ShoeMessageApp() {
                 <span className="grid size-14 place-items-center rounded-full bg-muted"><Gear aria-hidden="true" className="size-6" /></span>
                 <span className="text-xs font-medium">Settings</span>
               </button>
+              <button type="button" onClick={() => setConversationInfoSearchOpen((value) => !value)} className="flex min-w-0 flex-col items-center gap-2 rounded-xl py-2 text-foreground transition-colors hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+                <span className="grid size-14 place-items-center rounded-full bg-muted"><Search aria-hidden="true" className="size-6" /></span>
+                <span className="text-xs font-medium">Search</span>
+              </button>
             </div>
+            {conversationInfoSearchOpen ? (
+              <div className="mt-3 space-y-2">
+                <Input autoFocus value={conversationInfoSearch} onChange={(event) => setConversationInfoSearch(event.target.value)} placeholder="Search words in this conversation…" aria-label="Search conversation messages" />
+                {conversationInfoSearch.trim() ? (
+                  <div className="max-h-64 space-y-2 overflow-y-auto rounded-lg border border-border p-2">
+                    {visibleMessages.filter((message) => parseReplyContent(message.content).body.toLowerCase().includes(conversationInfoSearch.trim().toLowerCase())).slice(-30).reverse().map((message) => (
+                      <div key={message.id} className="rounded-md bg-muted/50 px-3 py-2">
+                        <p className="line-clamp-3 text-sm">{parseReplyContent(message.content).body || (message.attachment_path ? "Image attachment" : "Message")}</p>
+                        <p className="mt-1 text-[11px] text-muted-foreground">{new Date(message.created_at).toLocaleString()}</p>
+                      </div>
+                    ))}
+                    {visibleMessages.filter((message) => parseReplyContent(message.content).body.toLowerCase().includes(conversationInfoSearch.trim().toLowerCase())).length === 0 ? <p className="px-2 py-3 text-center text-xs text-muted-foreground">No matching messages.</p> : null}
+                  </div>
+                ) : null}
+              </div>
+            ) : null}
           </section>
 
           <section className="mx-auto w-full max-w-xl px-5 pb-7">
