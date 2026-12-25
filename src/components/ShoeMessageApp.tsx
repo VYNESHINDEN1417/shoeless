@@ -678,7 +678,7 @@ export function ShoeMessageApp() {
     const dismissOutsideMessage = (event: PointerEvent) => {
       const target = event.target;
       if (!(target instanceof Element)) return;
-      if (target.closest('[data-message-action-target="true"], [role="toolbar"][aria-label="Message actions"]')) return;
+      if (target.closest('[data-message-action-target="true"], [role="toolbar"][aria-label="Message actions"], [role="dialog"]')) return;
 
       setOpenDeletePanelMessageId(null);
       event.preventDefault();
