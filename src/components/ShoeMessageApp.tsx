@@ -1671,7 +1671,7 @@ export function ShoeMessageApp() {
 
   if (screen === "conversation" && conversationSettingsOpen) {
     const conversationPhotos = [...visibleMessages]
-      .filter((message) => Boolean(message.attachment_path && /\\.(jpe?g|png|webp)$/i.test(message.attachment_path)))
+      .filter((message) => Boolean(message.attachment_path && /\.(jpe?g|png|webp)$/i.test(message.attachment_path)))
       .reverse();
     return (
       <div className="flex h-dvh flex-col bg-background text-foreground">
@@ -1707,7 +1707,7 @@ export function ShoeMessageApp() {
             </div>
             {conversationPhotos.length > 0 ? (
               <div className="grid grid-cols-3 gap-1.5">
-                {conversationPhotos.slice(0, 9).map((message) => (
+                {conversationPhotos.map((message) => (
                   <ConversationGalleryThumbnail key={message.id} path={message.attachment_path!} />
                 ))}
               </div>
