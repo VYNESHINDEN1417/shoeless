@@ -1981,7 +1981,7 @@ export function ShoeMessageApp() {
           <div className="absolute left-1/2 top-px h-3 w-screen -translate-x-1/2 bg-gradient-to-b from-black/25 via-black/10 to-transparent" />
         </div>
 
-        <main className="relative z-0 flex min-h-0 flex-1 flex-col pt-0">
+        <main className="relative flex min-h-0 flex-1 flex-col pt-0">
           {(visibleMessages.length > 0 || loadingMessages || conversationError) ? (
           <div
             ref={messagesRef}
@@ -2051,7 +2051,7 @@ export function ShoeMessageApp() {
                     </div>
                   ) : null}
                   <article
-                  style={isOwnMessage && isImageOnlyMessage ? { justifyContent: "flex-end", position: "relative", zIndex: 50 } : undefined}
+                  style={isOwnMessage && isImageOnlyMessage ? { justifyContent: "flex-end", position: "relative", ...(spotlightMessageId === message.id ? { zIndex: 30 } : {}) } : undefined}
                   className={`relative flex w-full items-end gap-2 ${spotlightMessageId === message.id ? "z-30" : ""} ${isOwnMessage ? "justify-end" : "justify-start"}`}
                 >
                   {showReceivedAvatar ? (
