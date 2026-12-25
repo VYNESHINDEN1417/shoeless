@@ -1907,7 +1907,7 @@ export function ShoeMessageApp() {
         }}
       />
       <div className="relative mx-auto flex h-full min-h-0 w-full max-w-3xl flex-col px-4 sm:px-7">
-        <header className="relative flex h-10 shrink-0 items-center justify-between">
+        <header className="relative flex h-12 shrink-0 items-center justify-between border-b border-border/70">
           <Button
             type="button"
             variant="ghost"
@@ -1918,7 +1918,15 @@ export function ShoeMessageApp() {
             <ArrowLeft aria-hidden="true" className="size-4" />
             Conversations
           </Button>
-          <span className="pointer-events-none absolute left-1/2 -translate-x-1/2 text-center text-sm font-semibold">{activeConversationTitle || conversationPartnerName}</span>
+          <div className="pointer-events-none absolute left-1/2 flex max-w-[55%] -translate-x-1/2 items-center gap-2.5">
+            <img
+              src={PROFILE_IMAGES[activeAccount === "222222" ? "042521" : "222222"]}
+              alt=""
+              aria-hidden="true"
+              className="size-8 shrink-0 rounded-full object-cover shadow-sm ring-1 ring-border/70"
+            />
+            <span className="truncate text-sm font-semibold">{conversationPartnerName}</span>
+          </div>
           <Button
             type="button"
             variant="ghost"
