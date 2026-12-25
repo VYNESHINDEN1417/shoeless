@@ -1941,7 +1941,8 @@ export function ShoeMessageApp() {
           </Button>
         </header>
         <div aria-hidden="true" className="pointer-events-none relative z-20 h-0 shrink-0">
-          <div className="absolute left-1/2 top-0 h-px w-screen -translate-x-1/2 bg-border/90 shadow-[0_12px_24px_8px_rgba(0,0,0,0.95),0_6px_14px_4px_rgba(0,0,0,0.8)]" />
+          <div className="absolute left-1/2 top-0 h-px w-screen -translate-x-1/2 bg-[#171717]" />
+          <div className="absolute left-1/2 top-px h-3 w-screen -translate-x-1/2 bg-gradient-to-b from-black/25 via-black/10 to-transparent" />
         </div>
 
         <main className="relative z-0 flex min-h-0 flex-1 flex-col pt-0">
