@@ -554,6 +554,47 @@ function MessageDeletePanel({ position, isOwnMessage, showShareAction, canShareI
   );
 }
 
+
+function ConversationGalleryThumbnail({ path }: { path: string }) {
+  const [imageUrl, setImageUrl] = useState<string | null>(null);
+  useEffect(() => {
+    let active = true;
+    let objectUrl: string | null = null;
+    void downloadImageAttachment(path).then(async (blob) => {
+      if (!active) return;
+      const bitmap = await createImageBitmap(blob);
+      try {
+        const scale = Math.min(1, 360 / Math.max(bitmap.width, bitmap.height));
+        const canvas = document.createElement("canvas");
+        canvas.width = Math.max(1, Math.round(bitmap.width * scale));
+        canvas.height = Math.max(1, Math.round(bitmap.height * scale));
+        const context = canvas.getContext("2d");
+        if (!context) throw new Error("Canvas unavailable");
+        context.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+        const thumbnail = await new Promise<Blob>((resolve, reject) => {
+          canvas.toBlob((value) => value ? resolve(value) : reject(new Error("Thumbnail unavailable")), "image/webp", 0.72);
+        });
+        if (!active) return;
+        objectUrl = URL.createObjectURL(thumbnail);
+        setImageUrl(objectUrl);
+      } finally {
+        bitmap.close();
+      }
+    }).catch(() => {
+      if (active) setImageUrl(null);
+    });
+    return () => {
+      active = false;
+      if (objectUrl) URL.revokeObjectURL(objectUrl);
+    };
+  }, [path]);
+  return (
+    <div className="aspect-square overflow-hidden rounded-md bg-muted/70">
+      {imageUrl ? <img src={imageUrl} alt="Shared conversation photo" loading="lazy" className="h-full w-full object-cover" /> : <div className="grid h-full w-full place-items-center text-muted-foreground"><ImageIcon className="size-5 opacity-50" /></div>}
+    </div>
+  );
+}
+
 export function ShoeMessageApp() {
   const [screen, setScreen] = useState<Screen>("login");
 
@@ -1627,6 +1668,108 @@ export function ShoeMessageApp() {
       : lastSeenId;
   }, null);
 
+
+  if (screen === "conversation" && conversationSettingsOpen) {
+    const conversationPhotos = [...visibleMessages]
+      .filter((message) => Boolean(message.attachment_path && /\\.(jpe?g|png|webp)$/i.test(message.attachment_path)))
+      .reverse();
+    return (
+      <div className="flex h-dvh flex-col bg-background text-foreground">
+        <header className="relative flex h-12 shrink-0 items-center border-b border-border px-4">
+          <Button type="button" variant="ghost" size="icon" aria-label="Back to conversation" title="Back" className="-ml-2 size-9 text-muted-foreground" onClick={() => setConversationSettingsOpen(false)}>
+            <ArrowLeft aria-hidden="true" className="size-4" />
+          </Button>
+          <span className="pointer-events-none absolute left-1/2 -translate-x-1/2 text-sm font-semibold">Chat info</span>
+        </header>
+        <main className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
+          <section className="px-5 pb-5 pt-8 text-center">
+            <img
+              src={PROFILE_IMAGES[activeAccount === "222222" ? "042521" : "222222"]}
+              alt={conversationPartnerName}
+              className="mx-auto size-28 rounded-full object-cover shadow-sm"
+            />
+            <h1 className="mt-5 text-2xl font-bold tracking-tight">{conversationPartnerName}</h1>
+          </section>
+
+          <section className="mx-auto w-full max-w-xl px-5 pb-6">
+            <div className="grid grid-cols-5 gap-3">
+              <button type="button" onClick={() => document.getElementById("conversation-settings-details")?.scrollIntoView({ behavior: "smooth", block: "start" })} className="flex min-w-0 flex-col items-center gap-2 rounded-xl py-2 text-foreground transition-colors hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+                <span className="grid size-14 place-items-center rounded-full bg-muted"><Gear aria-hidden="true" className="size-6" /></span>
+                <span className="text-xs font-medium">Settings</span>
+              </button>
+            </div>
+          </section>
+
+          <section className="mx-auto w-full max-w-xl px-5 pb-7">
+            <div className="mb-3 flex items-center justify-between">
+              <h2 className="text-sm font-semibold">Photos</h2>
+              <span className="text-xs text-muted-foreground">{conversationPhotos.length}</span>
+            </div>
+            {conversationPhotos.length > 0 ? (
+              <div className="grid grid-cols-3 gap-1.5">
+                {conversationPhotos.slice(0, 9).map((message) => (
+                  <ConversationGalleryThumbnail key={message.id} path={message.attachment_path!} />
+                ))}
+              </div>
+            ) : (
+              <div className="rounded-xl border border-dashed border-border px-4 py-8 text-center text-sm text-muted-foreground">Photos shared in this conversation will appear here.</div>
+            )}
+          </section>
+
+          <section id="conversation-settings-details" className="mx-auto w-full max-w-xl space-y-4 border-t border-border px-5 py-6">
+            <h2 className="text-sm font-semibold">Conversation settings</h2>
+            <div className="flex items-center justify-between gap-4 border-b border-border pb-3 text-sm">
+              <span className="text-muted-foreground">Talking to</span>
+              <span className="font-medium">{conversationPartnerName}</span>
+            </div>
+            <div className="flex items-center justify-between gap-4 text-sm">
+              <span className="text-muted-foreground">Last active</span>
+              <span className="font-medium">{partnerStatus}</span>
+            </div>
+            <div className="flex items-center justify-between gap-4 text-sm">
+              <span className="text-muted-foreground">Connection</span>
+              <span className="font-medium capitalize">{realtimeStatus}</span>
+            </div>
+            <div className="flex items-center justify-between gap-4 text-sm">
+              <span className="text-muted-foreground">Conversation storage</span>
+              <span className="font-medium tabular-nums">{formattedConversationSize}</span>
+            </div>
+            {conversationSize ? (
+              <div className="flex items-center justify-between gap-4 text-xs text-muted-foreground">
+                <span>Database · Attachments</span>
+                <span className="tabular-nums">{formatBytes(conversationSize.database_bytes)} · {formatBytes(conversationSize.attachment_bytes)}</span>
+              </div>
+            ) : null}
+            <div className="space-y-3 border-t border-border pt-4">
+              <div className="space-y-2">
+                <p className="text-sm font-medium">Expired image deletion recovery</p>
+                <p className="text-xs text-muted-foreground">{pendingExpiryDeletions.length === 0 ? "No unfinished deletions." : `${pendingExpiryDeletions.length} unfinished deletion${pendingExpiryDeletions.length === 1 ? "" : "s"} saved on this device.`}</p>
+                <Button type="button" variant="outline" size="sm" disabled={pendingExpiryDeletions.length === 0 || isRetryingExpiryDeletions} onClick={() => void retryPendingExpiryDeletions()}>
+                  {isRetryingExpiryDeletions ? <LoaderCircle aria-hidden="true" className="mr-2 size-4 animate-spin" /> : <RefreshCw aria-hidden="true" className="mr-2 size-4" />}
+                  Retry unfinished deletions
+                </Button>
+                {expiryDeletionStatus ? <p role="status" className="text-xs text-muted-foreground">{expiryDeletionStatus}</p> : null}
+              </div>
+              <div className="space-y-1">
+                <p className="text-sm font-medium">MAMI link</p>
+                <p className="text-xs text-muted-foreground">Opens this conversation automatically as MAMI.</p>
+                <Button type="button" variant="outline" className="w-full" onClick={() => void copyConversationLink("042521")}><Copy aria-hidden="true" className="mr-2 size-4" />Copy MAMI link</Button>
+              </div>
+              <div className="space-y-1">
+                <p className="text-sm font-medium">DADI link</p>
+                <p className="text-xs text-muted-foreground">Opens this conversation automatically as DADI.</p>
+                <Button type="button" variant="outline" className="w-full" onClick={() => void copyConversationLink("222222")}><Copy aria-hidden="true" className="mr-2 size-4" />Copy DADI link</Button>
+              </div>
+            </div>
+            {shareLinkError ? <p role="alert" className="text-xs text-destructive">{shareLinkError}</p> : null}
+            <p className="text-xs text-muted-foreground">Anyone with this link can open this conversation. Keep it private if you do not want others reading or sending messages here.</p>
+            <p className="text-xs text-muted-foreground">Measures the shoe_messages table allocation (including indexes and TOAST) plus the stored bytes of images actually attached to conversation messages. Unreferenced bucket files and shared Supabase overhead are excluded.</p>
+          </section>
+        </main>
+      </div>
+    );
+  }
+
   if (screen === "share-access") {
     return (
       <main className="flex min-h-screen items-center justify-center bg-background px-5 py-10 text-foreground">
@@ -2245,65 +2388,6 @@ export function ShoeMessageApp() {
           </form>
         </main>
       </div>
-      <Dialog open={conversationSettingsOpen} onOpenChange={setConversationSettingsOpen}>
-        <DialogContent className="max-w-sm">
-          <DialogTitle>Conversation settings</DialogTitle>
-          <div className="space-y-3 text-sm">
-            <div className="flex items-center justify-between gap-4 border-b border-border pb-3">
-              <span className="text-muted-foreground">Talking to</span>
-              <span className="font-medium">{conversationPartnerName}</span>
-            </div>
-            <div className="flex items-center justify-between gap-4">
-              <span className="text-muted-foreground">Last active</span>
-              <span className="font-medium">{partnerStatus}</span>
-            </div>
-            <div className="flex items-center justify-between gap-4">
-              <span className="text-muted-foreground">Connection</span>
-              <span className="font-medium capitalize">{realtimeStatus}</span>
-            </div>
-            <div className="flex items-center justify-between gap-4">
-              <span className="text-muted-foreground">Conversation storage</span>
-              <span className="font-medium tabular-nums">{formattedConversationSize}</span>
-            </div>
-            {conversationSize ? (
-              <div className="flex items-center justify-between gap-4 text-xs text-muted-foreground">
-                <span>Database · Attachments</span>
-                <span className="tabular-nums">{formatBytes(conversationSize.database_bytes)} · {formatBytes(conversationSize.attachment_bytes)}</span>
-              </div>
-            ) : null}
-            <div className="space-y-3 border-t border-border pt-3">
-              <div className="space-y-2">
-                <p className="font-medium">Expired image deletion recovery</p>
-                <p className="text-xs text-muted-foreground">{pendingExpiryDeletions.length === 0 ? "No unfinished deletions." : `${pendingExpiryDeletions.length} unfinished deletion${pendingExpiryDeletions.length === 1 ? "" : "s"} saved on this device.`}</p>
-                <Button type="button" variant="outline" size="sm" disabled={pendingExpiryDeletions.length === 0 || isRetryingExpiryDeletions} onClick={() => void retryPendingExpiryDeletions()}>
-                  {isRetryingExpiryDeletions ? <LoaderCircle aria-hidden="true" className="mr-2 size-4 animate-spin" /> : <RefreshCw aria-hidden="true" className="mr-2 size-4" />}
-                  Retry unfinished deletions
-                </Button>
-                {expiryDeletionStatus ? <p role="status" className="text-xs text-muted-foreground">{expiryDeletionStatus}</p> : null}
-              </div>
-              <div className="space-y-1">
-                <p className="font-medium">MAMI link</p>
-                <p className="text-xs text-muted-foreground">Opens this conversation automatically as MAMI.</p>
-                <Button type="button" variant="outline" className="w-full" onClick={() => void copyConversationLink("042521")}>
-                  <Copy aria-hidden="true" className="mr-2 size-4" />
-                  Copy MAMI link
-                </Button>
-              </div>
-              <div className="space-y-1">
-                <p className="font-medium">DADI link</p>
-                <p className="text-xs text-muted-foreground">Opens this conversation automatically as DADI.</p>
-                <Button type="button" variant="outline" className="w-full" onClick={() => void copyConversationLink("222222")}>
-                  <Copy aria-hidden="true" className="mr-2 size-4" />
-                  Copy DADI link
-                </Button>
-              </div>
-            </div>
-            {shareLinkError ? <p role="alert" className="text-xs text-destructive">{shareLinkError}</p> : null}
-            <p className="text-xs text-muted-foreground">Anyone with this link can open this conversation. Keep it private if you do not want others reading or sending messages here.</p>
-            <p className="text-xs text-muted-foreground">Measures the shoe_messages table allocation (including indexes and TOAST) plus the stored bytes of images actually attached to conversation messages. Unreferenced bucket files and shared Supabase overhead are excluded.</p>
-          </div>
-        </DialogContent>
-      </Dialog>
     </div>
   );
 }
