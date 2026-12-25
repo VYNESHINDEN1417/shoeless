@@ -1907,7 +1907,7 @@ export function ShoeMessageApp() {
         }}
       />
       <div className="relative mx-auto flex h-full min-h-0 w-full max-w-3xl flex-col px-4 sm:px-7">
-        <header className="relative flex h-12 shrink-0 items-center justify-between border-b-0 after:pointer-events-none after:absolute after:bottom-0 after:left-1/2 after:h-px after:w-screen after:-translate-x-1/2 after:bg-border/80 after:shadow-[0_6px_24px_rgba(0,0,0,0.72),0_2px_8px_rgba(0,0,0,0.55)] after:content-['']">
+        <header className="relative flex h-12 shrink-0 items-center justify-between border-b-0 after:pointer-events-none after:absolute after:bottom-0 after:left-1/2 after:h-px after:w-screen after:-translate-x-1/2 after:bg-border/80 after:shadow-[0_14px_28px_-7px_rgba(0,0,0,0.98),0_8px_16px_-5px_rgba(0,0,0,0.85)] after:content-['']">
           <Button
             type="button"
             variant="ghost"
