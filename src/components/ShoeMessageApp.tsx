@@ -1907,16 +1907,17 @@ export function ShoeMessageApp() {
         }}
       />
       <div className="relative mx-auto flex h-full min-h-0 w-full max-w-3xl flex-col px-4 sm:px-7">
-        <header className="relative flex h-12 shrink-0 items-center justify-between border-b border-border/70">
+        <header className="relative flex h-12 shrink-0 items-center justify-between border-b-0 after:pointer-events-none after:absolute after:bottom-0 after:left-1/2 after:h-px after:w-screen after:-translate-x-1/2 after:bg-border/80 after:shadow-[0_2px_6px_rgba(0,0,0,0.16)] after:content-['']">
           <Button
             type="button"
             variant="ghost"
-            size="sm"
-            className="-ml-2 gap-2 px-2 text-muted-foreground"
+            size="icon"
+            aria-label="Back to conversations"
+            title="Back"
+            className="-ml-2 size-9 text-muted-foreground"
             onClick={() => setScreen("conversations")}
           >
             <ArrowLeft aria-hidden="true" className="size-4" />
-            Conversations
           </Button>
           <div className="pointer-events-none absolute left-1/2 flex max-w-[55%] -translate-x-1/2 items-center gap-2.5">
             <img
