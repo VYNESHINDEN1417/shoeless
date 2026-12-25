@@ -994,7 +994,7 @@ export function ShoeMessageApp() {
   const previousScreenRef = useRef<Screen | null>(null);
 
   useEffect(() => {
-    const lastVisibleMessage = [...messages].reverse().find((message) => !parseReactionEvent(message) && !isImageShareEvent(message));
+    const lastVisibleMessage = [...messages].reverse().find((message) => !parseReactionEvent(message) && !isImageShareEvent(message) && !isImageShareDownloadEvent(message));
     const nextLastVisibleMessageId = lastVisibleMessage?.id ?? null;
     const enteringConversation = screen === "conversation" && previousScreenRef.current !== "conversation";
     if (
