@@ -140,10 +140,13 @@ export function isTemporaryImageExpired(path: string, now = Date.now()) {
 }
 
 export async function downloadImageAttachment(path: string) {
-  if (!/^(?:[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.(jpg|png|webp)|temporary\/\d+-[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.(jpg|png|webp))$/i.test(path)) {
+  // Accept current UUID paths and older nested image paths, while rejecting
+  // absolute paths, traversal, and unexpected characters.
+  if (!path || path.startsWith("/") || path.includes(String.fromCharCode(92)) ||
+      path.split("/").some((segment) => !segment || segment === "." || segment === "..") ||
+      !/^[a-zA-Z0-9._/-]+$/.test(path)) {
     throw new Error("The image is unavailable.");
   }
-
   const { data, error } = await supabase.storage.from(IMAGE_ATTACHMENT_BUCKET).download(path);
   if (error || !data) throw new Error("The image is unavailable.");
   return activeProcessor.processDownload(data);
