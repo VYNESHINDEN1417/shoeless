@@ -1129,7 +1129,7 @@ export function ShoeMessageApp() {
     const { data, error } = await supabase
       .from("shoe_messages")
       .insert({
-        content: `${IMAGE_SHARE_EVENT_PREFIX}${token}:${downloadLimit}`,
+        content: `${IMAGE_SHARE_EVENT_PREFIX}${token}:${downloadLimit}:${expiresInMinutes}`,
         shoe_id: null,
         sender_id: senderId,
         attachment_path: path,
@@ -1976,7 +1976,7 @@ export function ShoeMessageApp() {
             <Gear aria-hidden="true" className="size-4" />
           </Button>
         </header>
-        <div aria-hidden="true" className="pointer-events-none relative z-0 h-0 shrink-0">
+        <div aria-hidden="true" className={`pointer-events-none relative z-30 h-0 shrink-0 transition-[filter] duration-200 ${openDeletePanelMessageId ? "blur-[6px]" : ""}`}>
           <div className="absolute left-1/2 top-0 h-px w-screen -translate-x-1/2 bg-[#171717]" />
           <div className="absolute left-1/2 top-px h-3 w-screen -translate-x-1/2 bg-gradient-to-b from-black/25 via-black/10 to-transparent" />
         </div>
