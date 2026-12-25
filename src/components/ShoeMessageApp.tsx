@@ -2334,7 +2334,7 @@ export function ShoeMessageApp() {
                         document.body,
                       ) : null}
                       {!isDeletedMessage && quotedMessage ? <div className="mb-2 max-w-full rounded-2xl border-l-[3px] border-current/60 bg-black/10 px-3 py-2 text-left opacity-75"><p className="text-[10px] font-semibold opacity-90">{getMessageAccountId(quotedMessage.sender_id) === activeAccount ? "You" : getMessageAccountId(quotedMessage.sender_id)}</p><p className="line-clamp-2 break-words text-xs opacity-90">{quotedMessage.attachment_path ? (/\.(jpe?g|png|webp)$/i.test(quotedMessage.attachment_path) ? "Photo" : "File attachment") : quotedBody}</p></div> : null}
-                      {isDeletedMessage ? <p className="py-1 text-sm italic text-muted-foreground">Deleted a message</p> : message.attachment_path ? (
+                      {isDeletedMessage ? <p className={`py-1 text-sm italic ${isOwnMessage ? "text-blue-100" : "text-muted-foreground"}`}>Deleted a message</p> : message.attachment_path ? (
                         <>
                           {/\.(jpe?g|png|webp)$/i.test(message.attachment_path)
                             ? <MessageAttachmentImage path={message.attachment_path} isNsfw={parsedReply.isNsfw} isOwnMessage={isOwnMessage} createdAt={message.created_at} onExpire={() => queueExpiredImageDeletion(message)} onDoubleTap={() => void toggleMessageReaction(message.id, "heart")} />
