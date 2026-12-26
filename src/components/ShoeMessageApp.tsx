@@ -529,7 +529,10 @@ function MessageAttachmentFile({ path, isOwnMessage = false, expiresAt }: { path
   const [previewText, setPreviewText] = useState<string | null>(null);
   const [failed, setFailed] = useState(false);
   const [pdfPreviewError, setPdfPreviewError] = useState(false);
+  const [now, setNow] = useState(() => Date.now());
   const pdfCanvasRef = useRef<HTMLCanvasElement | null>(null);
+  const expiresAtMs = expiresAt ? Date.parse(expiresAt) : Number.NaN;
+  const isExpired = Number.isFinite(expiresAtMs) && now >= expiresAtMs;
   const fileName = path.split("/").pop()?.replace(/^[0-9a-f-]{36}-/i, "") || "Attachment";
   const extension = fileName.split(".").pop()?.toLowerCase() ?? "";
   const isAudio = /\.(mp3|m4a|wav|ogg|webm)$/i.test(fileName);
@@ -540,8 +543,20 @@ function MessageAttachmentFile({ path, isOwnMessage = false, expiresAt }: { path
   const isSpreadsheet = ["csv", "xlsx"].includes(extension);
   const fileTypeLabel = isPdf ? "PDF DOCUMENT" : ["txt", "md", "rtf", "log"].includes(extension) ? "TEXT DOCUMENT" : ["doc", "docx", "odt"].includes(extension) ? "WORD DOCUMENT" : ["xls", "xlsx", "csv"].includes(extension) ? "SPREADSHEET" : ["ppt", "pptx"].includes(extension) ? "PRESENTATION" : isArchive ? "ARCHIVE FILE" : extension ? extension.toUpperCase() + " FILE" : "FILE ATTACHMENT";
   useEffect(() => {
+    if (!expiresAt) return;
+    const expiryClock = window.setInterval(() => setNow(Date.now()), 1000);
+    return () => window.clearInterval(expiryClock);
+  }, [expiresAt]);
+
+  useEffect(() => {
     let active = true;
     let objectUrl: string | null = null;
+    if (isExpired) {
+      setUrl(null);
+      setPreviewText(null);
+      setFailed(false);
+      return () => { active = false; };
+    }
     void supabase.storage.from("shoe-attachments").download(path).then(async ({ data, error }) => {
       if (!active) return;
       if (error || !data) { setFailed(true); return; }
@@ -560,7 +575,7 @@ function MessageAttachmentFile({ path, isOwnMessage = false, expiresAt }: { path
       }
     }).catch(() => { if (active) setFailed(true); });
     return () => { active = false; if (objectUrl) URL.revokeObjectURL(objectUrl); };
-  }, [path, isTextPreview, isOfficePreview, extension]);
+  }, [path, isTextPreview, isOfficePreview, extension, isExpired]);
   useEffect(() => {
     if (!isPdf || !url) return;
     let cancelled = false;
@@ -627,24 +642,24 @@ function MessageAttachmentFile({ path, isOwnMessage = false, expiresAt }: { path
       void loadingTask?.destroy().catch(() => undefined);
     };
   }, [isPdf, url]);
-  if (failed) return <p className="my-2 text-xs text-muted-foreground">Attachment unavailable.</p>;
-  if (isAudio) return url ? <audio className="my-2 max-w-full" controls preload="metadata" src={url}>Audio playback is not supported.</audio> : <p className="my-2 text-xs text-muted-foreground">Loading audio…</p>;
-  if (!isOwnMessage) return <div className="my-2 flex items-center gap-2 rounded-md border border-current/20 bg-background/10 p-2 text-left"><Paperclip className="size-4 shrink-0" /><span className="max-w-48 truncate text-xs">{fileName}</span>{url ? <a href={url} download={fileName} onPointerDown={(event) => event.stopPropagation()} onClick={(event) => event.stopPropagation()} className="ml-auto text-xs font-semibold underline">Download</a> : <span className="ml-auto text-xs">Loading…</span>}</div>;
+  if (failed && !isExpired) return <p className="my-2 text-xs text-muted-foreground">Attachment unavailable.</p>;
+  if (isAudio && !isExpired) return url ? <audio className="my-2 max-w-full" controls preload="metadata" src={url}>Audio playback is not supported.</audio> : <p className="my-2 text-xs text-muted-foreground">Loading audio…</p>;
+  if (!isOwnMessage) return <div className="my-2 flex items-center gap-2 rounded-md border border-current/20 bg-background/10 p-2 text-left"><Paperclip className="size-4 shrink-0" /><span className="max-w-48 truncate text-xs">{fileName}</span>{isExpired ? <span className="ml-auto text-[10px] font-semibold text-red-600">Expired</span> : url ? <a href={url} download={fileName} onPointerDown={(event) => event.stopPropagation()} onClick={(event) => event.stopPropagation()} className="ml-auto text-xs font-semibold underline">Download</a> : <span className="ml-auto text-xs">Loading…</span>}</div>;
   const stopMessageGesture = (event: React.SyntheticEvent) => event.stopPropagation();
   const openFile = () => { if (url) window.open(url, "_blank", "noopener,noreferrer"); };
   const spreadsheetRows = isSpreadsheet && previewText ? previewText.split("\n").map((row) => row.split("  |  ")) : [];
   return (
     <div className="my-1 w-[264px] max-w-full rounded-2xl border border-slate-200 bg-white p-3 text-left text-slate-800 shadow-sm">
-      <div onPointerDown={stopMessageGesture} onClick={stopMessageGesture} className="mb-3 h-36 overflow-hidden rounded-xl border border-slate-200 bg-slate-100 shadow-[inset_0_2px_10px_rgba(15,23,42,0.22)]">
-        {isPdf && url ? <div className="flex h-full w-full items-start justify-center overflow-hidden bg-white"><canvas ref={pdfCanvasRef} aria-label={fileName + " first-page preview"} className="block max-w-full" />{pdfPreviewError ? <span className="absolute self-center px-3 text-center text-[10px] text-slate-500">PDF preview unavailable. Use Open to view the document.</span> : null}</div> :
+      <div onPointerDown={stopMessageGesture} onClick={stopMessageGesture} className="relative mb-3 h-36 overflow-hidden rounded-xl border border-slate-200 bg-slate-100 shadow-[inset_0_2px_10px_rgba(15,23,42,0.22)]">
+        {isExpired ? <div className="flex h-full flex-col items-center justify-center gap-2 bg-slate-100 px-4 text-center"><FileText aria-hidden="true" className="size-9 text-slate-400" /><span className="text-[10px] font-bold tracking-[0.14em] text-red-600">FILE EXPIRED</span><span className="text-[11px] text-slate-500">This attachment is no longer available.</span></div> : isPdf && url ? <div className="flex h-full w-full items-start justify-center overflow-hidden bg-white"><canvas ref={pdfCanvasRef} aria-label={fileName + " first-page preview"} className="block max-w-full" />{pdfPreviewError ? <span className="absolute self-center px-3 text-center text-[10px] text-slate-500">PDF preview unavailable. Use Open to view the document.</span> : null}</div> :
           isSpreadsheet && previewText !== null && previewText ? <div className="h-full overflow-hidden bg-white p-1"><table className="w-full table-fixed border-collapse text-[7px] leading-3"><tbody>{spreadsheetRows.map((row, index) => <tr key={index}>{row.map((cell, cellIndex) => <td key={cellIndex} className="truncate border border-slate-200 px-1 py-0.5">{cell}</td>)}</tr>)}</tbody></table></div> :
           previewText !== null && previewText ? <pre className="h-full overflow-hidden whitespace-pre-wrap break-words bg-white p-2 text-left font-mono text-[9px] leading-[1.35] text-slate-600">{previewText.slice(0, 5000)}</pre> :
           <div className="flex h-full flex-col items-center justify-center gap-2 px-3"><FileText aria-hidden="true" className="size-10 text-slate-500" /><span className="text-[10px] font-semibold tracking-[0.12em] text-slate-500">{fileTypeLabel}</span><span className="text-center text-[10px] text-slate-400">{previewText === "" ? "Preview unavailable for this format" : "Preparing file preview…"}</span></div>}
       </div>
-      <div className="mb-3 flex min-w-0 flex-wrap items-baseline gap-x-1.5 gap-y-0.5"><p className="min-w-0 truncate text-sm font-semibold" title={fileName}>{fileName}</p>{expiresAt ? <span className="shrink-0 text-[10px] font-medium text-red-600">(Expires at {new Date(expiresAt).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })})</span> : null}</div>
+      <div className="mb-3 flex min-w-0 flex-wrap items-baseline gap-x-1.5 gap-y-0.5"><p className="min-w-0 truncate text-sm font-semibold" title={fileName}>{fileName}</p>{expiresAt ? <span className="shrink-0 text-[10px] font-semibold text-red-600">({isExpired ? "Expired" : `Expires at ${new Date(expiresAt).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}`})</span> : null}</div>
       <div className="grid grid-cols-2 gap-2">
-        <button type="button" disabled={!url} onPointerDown={stopMessageGesture} onClick={(event) => { event.stopPropagation(); openFile(); }} className="inline-flex h-9 items-center justify-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2 text-xs font-semibold text-slate-700 transition-colors hover:bg-slate-50 disabled:cursor-wait disabled:opacity-50"><BookOpen aria-hidden="true" className="size-4" />Open</button>
-        {url ? <a href={url} download={fileName} onPointerDown={stopMessageGesture} onClick={stopMessageGesture} className="inline-flex h-9 items-center justify-center gap-1.5 rounded-lg bg-blue-600 px-2 text-xs font-semibold text-white transition-colors hover:bg-blue-700"><Download aria-hidden="true" className="size-4" />Download</a> : <button type="button" disabled className="inline-flex h-9 items-center justify-center gap-1.5 rounded-lg bg-blue-600 px-2 text-xs font-semibold text-white opacity-50"><Download aria-hidden="true" className="size-4" />Loading…</button>}
+        <button type="button" disabled={isExpired || !url} onPointerDown={stopMessageGesture} onClick={(event) => { event.stopPropagation(); openFile(); }} className="inline-flex h-9 items-center justify-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2 text-xs font-semibold text-slate-700 transition-colors hover:bg-slate-50 disabled:cursor-wait disabled:opacity-50"><BookOpen aria-hidden="true" className="size-4" />Open</button>
+        {url && !isExpired ? <a href={url} download={fileName} onPointerDown={stopMessageGesture} onClick={stopMessageGesture} className="inline-flex h-9 items-center justify-center gap-1.5 rounded-lg bg-blue-600 px-2 text-xs font-semibold text-white transition-colors hover:bg-blue-700"><Download aria-hidden="true" className="size-4" />Download</a> : <button type="button" disabled className="inline-flex h-9 items-center justify-center gap-1.5 rounded-lg bg-blue-600 px-2 text-xs font-semibold text-white opacity-40"><Download aria-hidden="true" className="size-4" />{isExpired ? "Expired" : "Loading…"}</button>}
       </div>
     </div>
   );
