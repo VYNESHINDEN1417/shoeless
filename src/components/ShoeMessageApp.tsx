@@ -635,7 +635,7 @@ function MessageAttachmentFile({ path, isOwnMessage = false, expiresAt }: { path
   const spreadsheetRows = isSpreadsheet && previewText ? previewText.split("\n").map((row) => row.split("  |  ")) : [];
   return (
     <div className="my-1 w-[264px] max-w-full rounded-2xl border border-slate-200 bg-white p-3 text-left text-slate-800 shadow-sm">
-      <div onPointerDown={stopMessageGesture} onClick={stopMessageGesture} className="mb-3 h-36 overflow-hidden rounded-xl border border-slate-200 bg-slate-100">
+      <div onPointerDown={stopMessageGesture} onClick={stopMessageGesture} className="mb-3 h-36 overflow-hidden rounded-xl border border-slate-200 bg-slate-100 shadow-[inset_0_2px_10px_rgba(15,23,42,0.22)]">
         {isPdf && url ? <div className="flex h-full w-full items-start justify-center overflow-hidden bg-white"><canvas ref={pdfCanvasRef} aria-label={fileName + " first-page preview"} className="block max-w-full" />{pdfPreviewError ? <span className="absolute self-center px-3 text-center text-[10px] text-slate-500">PDF preview unavailable. Use Open to view the document.</span> : null}</div> :
           isSpreadsheet && previewText !== null && previewText ? <div className="h-full overflow-hidden bg-white p-1"><table className="w-full table-fixed border-collapse text-[7px] leading-3"><tbody>{spreadsheetRows.map((row, index) => <tr key={index}>{row.map((cell, cellIndex) => <td key={cellIndex} className="truncate border border-slate-200 px-1 py-0.5">{cell}</td>)}</tr>)}</tbody></table></div> :
           previewText !== null && previewText ? <pre className="h-full overflow-hidden whitespace-pre-wrap break-words bg-white p-2 text-left font-mono text-[9px] leading-[1.35] text-slate-600">{previewText.slice(0, 5000)}</pre> :
