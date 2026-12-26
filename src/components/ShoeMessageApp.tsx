@@ -400,7 +400,7 @@ function MessageAttachmentImage({ path, onDoubleTap, onExpire, isNsfw = false, i
         aria-label="Open image full screen or double-tap to heart"
         data-message-image-hitbox="true"
         onClick={handleImageTap}
-        className="relative z-50 block w-fit max-w-full touch-manipulation cursor-zoom-in overflow-visible rounded-lg p-0 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
+        className="relative z-0 block w-fit max-w-full touch-manipulation cursor-zoom-in overflow-visible rounded-lg p-0 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
       >
         <img
           src={imageUrl}
