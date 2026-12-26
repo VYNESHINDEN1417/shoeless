@@ -455,6 +455,75 @@ function MessageAttachmentImage({ path, onDoubleTap, onExpire, isNsfw = false, i
 
 
 
+async function readZipEntry(buffer: ArrayBuffer, wantedPath: string): Promise<string | null> {
+  const bytes = new Uint8Array(buffer);
+  const view = new DataView(buffer);
+  let eocd = -1;
+  for (let i = bytes.length - 22; i >= Math.max(0, bytes.length - 65558); i--) {
+    if (view.getUint32(i, true) === 0x06054b50) { eocd = i; break; }
+  }
+  if (eocd < 0) return null;
+  const count = view.getUint16(eocd + 10, true);
+  let cursor = view.getUint32(eocd + 16, true);
+  const decoder = new TextDecoder();
+  for (let i = 0; i < count && cursor + 46 <= bytes.length; i++) {
+    if (view.getUint32(cursor, true) !== 0x02014b50) break;
+    const method = view.getUint16(cursor + 10, true);
+    const compressedSize = view.getUint32(cursor + 20, true);
+    const nameLength = view.getUint16(cursor + 28, true);
+    const extraLength = view.getUint16(cursor + 30, true);
+    const commentLength = view.getUint16(cursor + 32, true);
+    const localOffset = view.getUint32(cursor + 42, true);
+    const name = decoder.decode(bytes.subarray(cursor + 46, cursor + 46 + nameLength));
+    if (name === wantedPath) {
+      const localNameLength = view.getUint16(localOffset + 26, true);
+      const localExtraLength = view.getUint16(localOffset + 28, true);
+      const dataStart = localOffset + 30 + localNameLength + localExtraLength;
+      const compressed = bytes.slice(dataStart, dataStart + compressedSize);
+      if (method === 0) return decoder.decode(compressed);
+      if (method !== 8) return null;
+      const Inflate = DecompressionStream as unknown as new (format: string) => TransformStream;
+      const stream = new Blob([compressed]).stream().pipeThrough(new Inflate("deflate-raw"));
+      return decoder.decode(await new Response(stream).arrayBuffer());
+    }
+    cursor += 46 + nameLength + extraLength + commentLength;
+  }
+  return null;
+}
+
+async function makeOfficePreview(file: Blob, extension: string): Promise<string> {
+  const buffer = await file.arrayBuffer();
+  const parser = new DOMParser();
+  const readTextNodes = (xml: string, tag: string) => {
+    const doc = parser.parseFromString(xml, "application/xml");
+    return Array.from(doc.getElementsByTagName("*")).filter((node) => node.localName === tag).map((node) => node.textContent?.trim() ?? "").filter(Boolean);
+  };
+  if (extension === "docx") {
+    const xml = await readZipEntry(buffer, "word/document.xml");
+    return xml ? readTextNodes(xml, "t").join("").replace(/(.{90})/g, "$1\n").slice(0, 5000) : "";
+  }
+  if (extension === "pptx") {
+    const xml = await readZipEntry(buffer, "ppt/slides/slide1.xml");
+    return xml ? readTextNodes(xml, "t").join("\n").slice(0, 4000) : "";
+  }
+  if (extension === "xlsx") {
+    const [sheet, shared] = await Promise.all([readZipEntry(buffer, "xl/worksheets/sheet1.xml"), readZipEntry(buffer, "xl/sharedStrings.xml")]);
+    if (!sheet) return "";
+    const sharedValues = shared ? readTextNodes(shared, "si").map((_, index) => {
+      const doc = parser.parseFromString(shared, "application/xml");
+      const item = Array.from(doc.getElementsByTagName("*")).filter((node) => node.localName === "si")[index];
+      return item ? Array.from(item.getElementsByTagName("*")).filter((node) => node.localName === "t").map((node) => node.textContent ?? "").join("") : "";
+    }) : [];
+    const doc = parser.parseFromString(sheet, "application/xml");
+    const rows = Array.from(doc.getElementsByTagName("*")).filter((node) => node.localName === "row").slice(0, 14);
+    return rows.map((row) => Array.from(row.getElementsByTagName("*")).filter((node) => node.localName === "c").slice(0, 8).map((cell) => {
+      const value = Array.from(cell.getElementsByTagName("*")).find((node) => node.localName === "v")?.textContent ?? "";
+      return cell.getAttribute("t") === "s" ? (sharedValues[Number(value)] ?? "") : value;
+    }).join("  |  ")).join("\n").slice(0, 4000);
+  }
+  return "";
+}
+
 function MessageAttachmentFile({ path, isOwnMessage = false, expiresAt }: { path: string; isOwnMessage?: boolean; expiresAt?: string | null }) {
   const [url, setUrl] = useState<string | null>(null);
   const [previewText, setPreviewText] = useState<string | null>(null);
@@ -465,13 +534,9 @@ function MessageAttachmentFile({ path, isOwnMessage = false, expiresAt }: { path
   const isArchive = ["zip", "rar", "7z", "tar", "gz"].includes(extension);
   const isPdf = extension === "pdf";
   const isTextPreview = ["txt", "md", "csv", "log", "json", "xml", "html", "css", "js", "ts", "rtf"].includes(extension);
-  const fileTypeLabel = isPdf ? "PDF DOCUMENT"
-    : ["txt", "md", "rtf", "log"].includes(extension) ? "TEXT DOCUMENT"
-    : ["doc", "docx", "odt"].includes(extension) ? "WORD DOCUMENT"
-    : ["xls", "xlsx", "csv"].includes(extension) ? "SPREADSHEET"
-    : ["ppt", "pptx"].includes(extension) ? "PRESENTATION"
-    : isArchive ? "ARCHIVE FILE"
-    : extension ? `${extension.toUpperCase()} FILE` : "FILE ATTACHMENT";
+  const isOfficePreview = ["docx", "xlsx", "pptx"].includes(extension);
+  const isSpreadsheet = ["csv", "xlsx"].includes(extension);
+  const fileTypeLabel = isPdf ? "PDF DOCUMENT" : ["txt", "md", "rtf", "log"].includes(extension) ? "TEXT DOCUMENT" : ["doc", "docx", "odt"].includes(extension) ? "WORD DOCUMENT" : ["xls", "xlsx", "csv"].includes(extension) ? "SPREADSHEET" : ["ppt", "pptx"].includes(extension) ? "PRESENTATION" : isArchive ? "ARCHIVE FILE" : extension ? extension.toUpperCase() + " FILE" : "FILE ATTACHMENT";
   useEffect(() => {
     let active = true;
     let objectUrl: string | null = null;
@@ -481,75 +546,37 @@ function MessageAttachmentFile({ path, isOwnMessage = false, expiresAt }: { path
       objectUrl = URL.createObjectURL(data);
       setUrl(objectUrl);
       if (isTextPreview) {
+        const content = await data.text();
+        if (active) setPreviewText(content.slice(0, 12000));
+      } else if (isOfficePreview) {
         try {
-          const content = await data.text();
-          if (active) setPreviewText(content.slice(0, 12000));
+          const content = await makeOfficePreview(data, extension);
+          if (active) setPreviewText(content);
         } catch {
           if (active) setPreviewText("");
         }
       }
-    }).catch(() => {
-      if (active) setFailed(true);
-    });
+    }).catch(() => { if (active) setFailed(true); });
     return () => { active = false; if (objectUrl) URL.revokeObjectURL(objectUrl); };
-  }, [path, isTextPreview]);
+  }, [path, isTextPreview, isOfficePreview, extension]);
   if (failed) return <p className="my-2 text-xs text-muted-foreground">Attachment unavailable.</p>;
   if (isAudio) return url ? <audio className="my-2 max-w-full" controls preload="metadata" src={url}>Audio playback is not supported.</audio> : <p className="my-2 text-xs text-muted-foreground">Loading audio…</p>;
-
-  if (!isOwnMessage) {
-    return <div className="my-2 flex items-center gap-2 rounded-md border border-current/20 bg-background/10 p-2 text-left"><Paperclip className="size-4 shrink-0" /><span className="max-w-48 truncate text-xs">{fileName}</span>{url ? <a href={url} download={fileName} onPointerDown={(event) => event.stopPropagation()} onClick={(event) => event.stopPropagation()} className="ml-auto text-xs font-semibold underline">Download</a> : <span className="ml-auto text-xs">Loading…</span>}</div>;
-  }
-
+  if (!isOwnMessage) return <div className="my-2 flex items-center gap-2 rounded-md border border-current/20 bg-background/10 p-2 text-left"><Paperclip className="size-4 shrink-0" /><span className="max-w-48 truncate text-xs">{fileName}</span>{url ? <a href={url} download={fileName} onPointerDown={(event) => event.stopPropagation()} onClick={(event) => event.stopPropagation()} className="ml-auto text-xs font-semibold underline">Download</a> : <span className="ml-auto text-xs">Loading…</span>}</div>;
   const stopMessageGesture = (event: React.SyntheticEvent) => event.stopPropagation();
-  const openFile = () => {
-    if (!url) return;
-    window.open(url, "_blank", "noopener,noreferrer");
-  };
-
+  const openFile = () => { if (url) window.open(url, "_blank", "noopener,noreferrer"); };
+  const spreadsheetRows = isSpreadsheet && previewText ? previewText.split("\n").map((row) => row.split("  |  ")) : [];
   return (
     <div className="my-1 w-[264px] max-w-full rounded-2xl border border-slate-200 bg-white p-3 text-left text-slate-800 shadow-sm">
-      <div onPointerDown={stopMessageGesture} onClick={stopMessageGesture} className="mb-3 h-28 overflow-hidden rounded-xl bg-slate-100">
-        {isPdf && url ? (
-          <iframe title={`${fileName} preview`} src={`${url}#toolbar=0&navpanes=0&scrollbar=0&view=FitH`} className="pointer-events-none h-full w-full border-0 bg-white" />
-        ) : isTextPreview && previewText !== null ? (
-          <pre className="h-full overflow-hidden whitespace-pre-wrap break-words p-2 text-left font-mono text-[9px] leading-[1.35] text-slate-600">{previewText || "This text file is empty."}</pre>
-        ) : (
-          <div className="flex h-full flex-col items-center justify-center gap-2 px-3">
-            {isArchive ? <FileArchive aria-hidden="true" className="size-10 text-amber-600" /> : <FileText aria-hidden="true" className={`size-10 ${isPdf ? "text-red-500" : "text-slate-500"}`} />}
-            <span className="text-[10px] font-semibold tracking-[0.12em] text-slate-500">{fileTypeLabel}</span>
-            <span className="text-center text-[10px] text-slate-400">{url ? "Preview unavailable for this format" : "Loading file preview…"}</span>
-          </div>
-        )}
+      <div onPointerDown={stopMessageGesture} onClick={stopMessageGesture} className="mb-3 h-36 overflow-hidden rounded-xl border border-slate-200 bg-slate-100">
+        {isPdf && url ? <iframe title={fileName + " preview"} src={url + "#toolbar=0&navpanes=0&scrollbar=0&view=FitH"} className="pointer-events-none h-full w-full border-0 bg-white" /> :
+          isSpreadsheet && previewText !== null && previewText ? <div className="h-full overflow-hidden bg-white p-1"><table className="w-full table-fixed border-collapse text-[7px] leading-3"><tbody>{spreadsheetRows.map((row, index) => <tr key={index}>{row.map((cell, cellIndex) => <td key={cellIndex} className="truncate border border-slate-200 px-1 py-0.5">{cell}</td>)}</tr>)}</tbody></table></div> :
+          previewText !== null && previewText ? <pre className="h-full overflow-hidden whitespace-pre-wrap break-words bg-white p-2 text-left font-mono text-[9px] leading-[1.35] text-slate-600">{previewText.slice(0, 5000)}</pre> :
+          <div className="flex h-full flex-col items-center justify-center gap-2 px-3"><FileText aria-hidden="true" className="size-10 text-slate-500" /><span className="text-[10px] font-semibold tracking-[0.12em] text-slate-500">{fileTypeLabel}</span><span className="text-center text-[10px] text-slate-400">{previewText === "" ? "Preview unavailable for this format" : "Preparing file preview…"}</span></div>}
       </div>
       <div className="mb-3 flex min-w-0 flex-wrap items-baseline gap-x-1.5 gap-y-0.5"><p className="min-w-0 truncate text-sm font-semibold" title={fileName}>{fileName}</p>{expiresAt ? <span className="shrink-0 text-[10px] font-medium text-red-600">(Expires at {new Date(expiresAt).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })})</span> : null}</div>
       <div className="grid grid-cols-2 gap-2">
-        <button
-          type="button"
-          disabled={!url}
-          onPointerDown={stopMessageGesture}
-          onClick={(event) => { event.stopPropagation(); openFile(); }}
-          className="inline-flex h-9 items-center justify-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2 text-xs font-semibold text-slate-700 transition-colors hover:bg-slate-50 disabled:cursor-wait disabled:opacity-50"
-        >
-          <BookOpen aria-hidden="true" className="size-4" />
-          Open
-        </button>
-        {url ? (
-          <a
-            href={url}
-            download={fileName}
-            onPointerDown={stopMessageGesture}
-            onClick={stopMessageGesture}
-            className="inline-flex h-9 items-center justify-center gap-1.5 rounded-lg bg-blue-600 px-2 text-xs font-semibold text-white transition-colors hover:bg-blue-700"
-          >
-            <Download aria-hidden="true" className="size-4" />
-            Download
-          </a>
-        ) : (
-          <button type="button" disabled className="inline-flex h-9 items-center justify-center gap-1.5 rounded-lg bg-blue-600 px-2 text-xs font-semibold text-white opacity-50">
-            <Download aria-hidden="true" className="size-4" />
-            Loading…
-          </button>
-        )}
+        <button type="button" disabled={!url} onPointerDown={stopMessageGesture} onClick={(event) => { event.stopPropagation(); openFile(); }} className="inline-flex h-9 items-center justify-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2 text-xs font-semibold text-slate-700 transition-colors hover:bg-slate-50 disabled:cursor-wait disabled:opacity-50"><BookOpen aria-hidden="true" className="size-4" />Open</button>
+        {url ? <a href={url} download={fileName} onPointerDown={stopMessageGesture} onClick={stopMessageGesture} className="inline-flex h-9 items-center justify-center gap-1.5 rounded-lg bg-blue-600 px-2 text-xs font-semibold text-white transition-colors hover:bg-blue-700"><Download aria-hidden="true" className="size-4" />Download</a> : <button type="button" disabled className="inline-flex h-9 items-center justify-center gap-1.5 rounded-lg bg-blue-600 px-2 text-xs font-semibold text-white opacity-50"><Download aria-hidden="true" className="size-4" />Loading…</button>}
       </div>
     </div>
   );
