@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type ClipboardEvent, type DragEvent, type FormEvent } from "react";
 import { createPortal } from "react-dom";
-import { ArrowLeft, Check, Copy, Download, Footprints, Heart, Settings as Gear, LoaderCircle, Paperclip, Send, Trash2, X, Plus, Camera, Image as ImageIcon, Mic, Smile, ThumbsUp, Square, Pencil, RefreshCw, Share2, Search } from "lucide-react";
+import { ArrowLeft, BookOpen, Check, Copy, Download, FileArchive, FileText, Footprints, Heart, Settings as Gear, LoaderCircle, Paperclip, Send, Trash2, X, Plus, Camera, Image as ImageIcon, Mic, Smile, ThumbsUp, Square, Pencil, RefreshCw, Share2, Search } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
@@ -455,11 +455,20 @@ function MessageAttachmentImage({ path, onDoubleTap, onExpire, isNsfw = false, i
 
 
 
-function MessageAttachmentFile({ path }: { path: string }) {
+function MessageAttachmentFile({ path, isOwnMessage = false }: { path: string; isOwnMessage?: boolean }) {
   const [url, setUrl] = useState<string | null>(null);
   const [failed, setFailed] = useState(false);
   const fileName = path.split("/").pop()?.replace(/^[0-9a-f-]{36}-/i, "") || "Attachment";
+  const extension = fileName.split(".").pop()?.toLowerCase() ?? "";
   const isAudio = /\.(mp3|m4a|wav|ogg|webm)$/i.test(fileName);
+  const isArchive = ["zip", "rar", "7z", "tar", "gz"].includes(extension);
+  const fileTypeLabel = extension === "pdf" ? "PDF DOCUMENT"
+    : ["txt", "md", "rtf"].includes(extension) ? "TEXT DOCUMENT"
+    : ["doc", "docx", "odt"].includes(extension) ? "WORD DOCUMENT"
+    : ["xls", "xlsx", "csv"].includes(extension) ? "SPREADSHEET"
+    : ["ppt", "pptx"].includes(extension) ? "PRESENTATION"
+    : isArchive ? "ARCHIVE FILE"
+    : extension ? `${extension.toUpperCase()} FILE` : "FILE ATTACHMENT";
   useEffect(() => {
     let active = true;
     let objectUrl: string | null = null;
@@ -473,7 +482,56 @@ function MessageAttachmentFile({ path }: { path: string }) {
   }, [path]);
   if (failed) return <p className="my-2 text-xs text-muted-foreground">Attachment unavailable.</p>;
   if (isAudio) return url ? <audio className="my-2 max-w-full" controls preload="metadata" src={url}>Audio playback is not supported.</audio> : <p className="my-2 text-xs text-muted-foreground">Loading audio…</p>;
-  return <div className="my-2 flex items-center gap-2 rounded-md border border-current/20 bg-background/10 p-2 text-left"><Paperclip className="size-4 shrink-0" /><span className="max-w-48 truncate text-xs">{fileName}</span>{url ? <a href={url} download={fileName} className="ml-auto text-xs font-semibold underline">Download</a> : <span className="ml-auto text-xs">Loading…</span>}</div>;
+
+  if (!isOwnMessage) {
+    return <div className="my-2 flex items-center gap-2 rounded-md border border-current/20 bg-background/10 p-2 text-left"><Paperclip className="size-4 shrink-0" /><span className="max-w-48 truncate text-xs">{fileName}</span>{url ? <a href={url} download={fileName} onPointerDown={(event) => event.stopPropagation()} onClick={(event) => event.stopPropagation()} className="ml-auto text-xs font-semibold underline">Download</a> : <span className="ml-auto text-xs">Loading…</span>}</div>;
+  }
+
+  const stopMessageGesture = (event: React.SyntheticEvent) => event.stopPropagation();
+  const openFile = () => {
+    if (!url) return;
+    window.open(url, "_blank", "noopener,noreferrer");
+  };
+
+  return (
+    <div className="my-1 w-[264px] max-w-full rounded-2xl border border-slate-200 bg-white p-3 text-left text-slate-800 shadow-sm">
+      <div className="mb-3 flex h-28 flex-col items-center justify-center gap-2 rounded-xl bg-slate-100 px-3">
+        {isArchive ? <FileArchive aria-hidden="true" className="size-10 text-amber-600" /> : <FileText aria-hidden="true" className={`size-10 ${extension === "pdf" ? "text-red-500" : "text-slate-500"}`} />}
+        <span className="text-[10px] font-semibold tracking-[0.12em] text-slate-500">{fileTypeLabel}</span>
+        <span className="text-[10px] text-slate-400">Document preview</span>
+      </div>
+      <p className="mb-3 truncate text-sm font-semibold" title={fileName}>{fileName}</p>
+      <div className="grid grid-cols-2 gap-2">
+        <button
+          type="button"
+          disabled={!url}
+          onPointerDown={stopMessageGesture}
+          onClick={(event) => { event.stopPropagation(); openFile(); }}
+          className="inline-flex h-9 items-center justify-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2 text-xs font-semibold text-slate-700 transition-colors hover:bg-slate-50 disabled:cursor-wait disabled:opacity-50"
+        >
+          <BookOpen aria-hidden="true" className="size-4" />
+          Open
+        </button>
+        {url ? (
+          <a
+            href={url}
+            download={fileName}
+            onPointerDown={stopMessageGesture}
+            onClick={stopMessageGesture}
+            className="inline-flex h-9 items-center justify-center gap-1.5 rounded-lg bg-blue-600 px-2 text-xs font-semibold text-white transition-colors hover:bg-blue-700"
+          >
+            <Download aria-hidden="true" className="size-4" />
+            Download
+          </a>
+        ) : (
+          <button type="button" disabled className="inline-flex h-9 items-center justify-center gap-1.5 rounded-lg bg-blue-600 px-2 text-xs font-semibold text-white opacity-50">
+            <Download aria-hidden="true" className="size-4" />
+            Loading…
+          </button>
+        )}
+      </div>
+    </div>
+  );
 }
 
 function MessageDeletePanel({ position, isOwnMessage, showShareAction, canShareImage, shareDisabledReason, onReact, onCopy, onEdit, onShare, onDelete, onClose }: { position: { left?: number; right?: number; top: number }; isOwnMessage: boolean; showShareAction: boolean; canShareImage: boolean; shareDisabledReason?: string; onReact: (reaction: "heart" | "laugh" | "like") => void; onCopy: () => void; onEdit: () => void; onShare: (expiresInMinutes: number, downloadLimit: number) => Promise<void>; onDelete: () => Promise<void>; onClose: () => void }) {
@@ -2277,6 +2335,7 @@ export function ShoeMessageApp() {
               const quotedMessage = parsedReply.replyToId ? visibleMessageById.get(parsedReply.replyToId) ?? null : null;
               const quotedBody = quotedMessage ? parseReplyContent(quotedMessage.content).body : "";
               const isImageOnlyMessage = message.attachment_path !== null && parsedReply.body === "Image attachment";
+              const isDocumentAttachmentMessage = Boolean(message.attachment_path && !/\.(jpe?g|png|webp|mp3|m4a|wav|ogg|webm)$/i.test(message.attachment_path));
               const messageReactions = reactionsByMessageId.get(message.id) ?? [];
               const ownHeart = messageReactions.some((reaction) => reaction.sender_id === activeAccount && reaction.reaction === "heart");
               const heartingAccounts = new Set(messageReactions.filter((reaction) => reaction.reaction === "heart").map((reaction) => getMessageAccountId(reaction.sender_id)));
@@ -2315,7 +2374,7 @@ export function ShoeMessageApp() {
                     <div
                       style={{ width: "fit-content", maxWidth: "100%", touchAction: "pan-y", userSelect: "none", WebkitUserSelect: "none", WebkitTouchCallout: "none", transform: "translate3d(0, 0, 0)", transition: "transform 160ms cubic-bezier(.2,.8,.2,1)", ...(isOwnMessage && isImageOnlyMessage ? { display: "flex", justifyContent: "flex-end", marginLeft: "auto", marginRight: 0 } : {}) }}
                       data-message-action-target={openDeletePanelMessageId === message.id ? "true" : undefined}
-                      className={`relative touch-pan-y select-none shadow-none transition-shadow duration-200 ease-out [&_*]:select-none [&_*]:[-webkit-touch-callout:none] ${spotlightMessageId === message.id && !isImageOnlyMessage ? "shadow-[0_6px_18px_rgba(0,0,0,0.26)]" : ""} ${isImageOnlyMessage ? (isOwnMessage ? "ml-auto w-fit max-w-full rounded-none bg-transparent p-0 text-white" : "mr-auto w-fit max-w-full rounded-none bg-transparent p-0 text-white") : `rounded-3xl px-3 py-2.5 ${isOwnMessage ? `${bubbleTailClass} bg-blue-600 text-white` : `${continuesSequence ? continuesIntoNext ? "rounded-tl-md rounded-bl-md" : "rounded-tl-md" : "rounded-bl-md"} bg-slate-100 text-slate-800 dark:bg-slate-200 dark:text-slate-900`}`}`}
+                      className={`relative touch-pan-y select-none shadow-none transition-shadow duration-200 ease-out [&_*]:select-none [&_*]:[-webkit-touch-callout:none] ${spotlightMessageId === message.id && !isImageOnlyMessage ? "shadow-[0_6px_18px_rgba(0,0,0,0.26)]" : ""} ${isImageOnlyMessage ? (isOwnMessage ? "ml-auto w-fit max-w-full rounded-none bg-transparent p-0 text-white" : "mr-auto w-fit max-w-full rounded-none bg-transparent p-0 text-white") : isDocumentAttachmentMessage && isOwnMessage ? "ml-auto w-fit max-w-full rounded-none bg-transparent p-0 text-white" : `rounded-3xl px-3 py-2.5 ${isOwnMessage ? `${bubbleTailClass} bg-blue-600 text-white` : `${continuesSequence ? continuesIntoNext ? "rounded-tl-md rounded-bl-md" : "rounded-tl-md" : "rounded-bl-md"} bg-slate-100 text-slate-800 dark:bg-slate-200 dark:text-slate-900`}`}`}
                       onPointerDown={(event) => { if (isDeletedMessage) return; if (isImageOnlyMessage && !(event.target instanceof Element && event.target.closest("[data-message-image-hitbox]"))) return; startReplySwipe(message.id, isOwnMessage, event); startMessageLongPress(message.id, isOwnMessage, event); }}
                       onPointerMove={(event) => { if (!isDeletedMessage) moveReplySwipe(message.id, isOwnMessage, event); }}
                       onPointerUp={(event) => { if (!isDeletedMessage) endReplySwipe(message.id, event); }}
@@ -2337,7 +2396,7 @@ export function ShoeMessageApp() {
                         <>
                           {/\.(jpe?g|png|webp)$/i.test(message.attachment_path)
                             ? <MessageAttachmentImage path={message.attachment_path} isNsfw={parsedReply.isNsfw} isOwnMessage={isOwnMessage} createdAt={message.created_at} onExpire={() => queueExpiredImageDeletion(message)} onDoubleTap={() => void toggleMessageReaction(message.id, "heart")} />
-                            : <MessageAttachmentFile path={message.attachment_path} />}
+                            : <MessageAttachmentFile path={message.attachment_path} isOwnMessage={isOwnMessage} />}
                           {message.attachment_expires_at && !/\.(jpe?g|png|webp)$/i.test(message.attachment_path) ? <p className="mt-1 text-[10px] opacity-75">File expires at {new Date(message.attachment_expires_at).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })} (2-hour limit)</p> : null}
                         </>
                       ) : message.attachment_expires_at ? (
