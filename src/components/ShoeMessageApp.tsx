@@ -2533,7 +2533,7 @@ export function ShoeMessageApp() {
                         </>
                       ) : message.attachment_expires_at ? (
                         <div className="my-1 w-[264px] max-w-full rounded-2xl border border-slate-200 bg-white p-3 text-left text-slate-800 shadow-sm">
-                          <div className="mb-3 flex h-36 flex-col items-center justify-center gap-2 overflow-hidden rounded-xl border border-slate-200 bg-slate-100 px-4 text-center">
+                          <div className="mb-3 flex h-36 flex-col items-center justify-center gap-2 overflow-hidden rounded-xl border border-slate-200 bg-slate-100 px-4 text-center shadow-[inset_0_0_18px_rgba(15,23,42,0.38)]">
                             <FileText aria-hidden="true" className="size-9 text-slate-400" />
                             <span className="text-[10px] font-bold tracking-[0.14em] text-red-600">FILE EXPIRED</span>
                             <span className="text-[11px] text-slate-500">This attachment is no longer available.</span>
