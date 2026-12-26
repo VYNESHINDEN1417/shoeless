@@ -102,7 +102,7 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
         rel: "stylesheet",
         href: appCss,
       },
-      { rel: "manifest", href: "/manifest.webmanifest" },
+      { rel: "manifest", href: "/pwa-manifest" },
       { rel: "icon", href: "/images%20(5).png", type: "image/png", sizes: "554x554" },
       { rel: "apple-touch-icon", href: "/images%20(5).png" },
     ],
@@ -131,6 +131,15 @@ function RootComponent() {
   const { queryClient } = Route.useRouteContext();
 
   useEffect(() => {
+    // Bind the install manifest to the exact URL currently open. This lets
+    // separate participant shortcuts install as separate apps and retain ?as=.
+    const manifestLink = document.querySelector<HTMLLinkElement>('link[rel="manifest"]');
+    if (manifestLink) {
+      const manifestUrl = new URL("/pwa-manifest", window.location.origin);
+      manifestUrl.searchParams.set("start_url", `${window.location.pathname}${window.location.search}`);
+      manifestLink.href = manifestUrl.toString();
+    }
+
     if (!("serviceWorker" in navigator)) return;
     navigator.serviceWorker.register("/sw.js", { scope: "/" }).catch((error) => {
       console.warn("Shoeless service worker registration failed:", error);
