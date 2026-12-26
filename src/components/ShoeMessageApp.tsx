@@ -528,6 +528,8 @@ function MessageAttachmentFile({ path, isOwnMessage = false, expiresAt }: { path
   const [url, setUrl] = useState<string | null>(null);
   const [previewText, setPreviewText] = useState<string | null>(null);
   const [failed, setFailed] = useState(false);
+  const [pdfPreviewError, setPdfPreviewError] = useState(false);
+  const pdfCanvasRef = useRef<HTMLCanvasElement | null>(null);
   const fileName = path.split("/").pop()?.replace(/^[0-9a-f-]{36}-/i, "") || "Attachment";
   const extension = fileName.split(".").pop()?.toLowerCase() ?? "";
   const isAudio = /\.(mp3|m4a|wav|ogg|webm)$/i.test(fileName);
@@ -559,6 +561,49 @@ function MessageAttachmentFile({ path, isOwnMessage = false, expiresAt }: { path
     }).catch(() => { if (active) setFailed(true); });
     return () => { active = false; if (objectUrl) URL.revokeObjectURL(objectUrl); };
   }, [path, isTextPreview, isOfficePreview, extension]);
+  useEffect(() => {
+    if (!isPdf || !url || !pdfCanvasRef.current) return;
+    let cancelled = false;
+    let renderTask: { cancel: () => void } | null = null;
+    let loadingTask: { destroy: () => Promise<void> } | null = null;
+    const renderFirstPage = async () => {
+      try {
+        // PDF.js paints the page into a canvas because Android WebView does not reliably render PDF iframes.
+        const pdfjs = await import(/* @vite-ignore */ "https://cdn.jsdelivr.net/npm/pdfjs-dist@4.10.38/build/pdf.min.mjs") as any;
+        if (cancelled || !pdfCanvasRef.current) return;
+        pdfjs.GlobalWorkerOptions.workerSrc = "https://cdn.jsdelivr.net/npm/pdfjs-dist@4.10.38/build/pdf.worker.min.mjs";
+        const response = await fetch(url);
+        if (!response.ok) throw new Error("Unable to read PDF preview");
+        const bytes = await response.arrayBuffer();
+        if (cancelled) return;
+        loadingTask = pdfjs.getDocument({ data: bytes });
+        const pdf = await (loadingTask as any).promise;
+        const page = await pdf.getPage(1);
+        if (cancelled || !pdfCanvasRef.current) return;
+        const baseViewport = page.getViewport({ scale: 1 });
+        const scale = Math.min(248 / baseViewport.width, 1);
+        const viewport = page.getViewport({ scale });
+        const canvas = pdfCanvasRef.current;
+        const context = canvas.getContext("2d");
+        if (!context) throw new Error("Canvas unavailable");
+        const pixelRatio = Math.min(window.devicePixelRatio || 1, 2);
+        canvas.width = Math.ceil(viewport.width * pixelRatio);
+        canvas.height = Math.ceil(viewport.height * pixelRatio);
+        canvas.style.width = "100%";
+        canvas.style.height = "auto";
+        renderTask = page.render({ canvasContext: context, viewport, transform: pixelRatio === 1 ? undefined : [pixelRatio, 0, 0, pixelRatio, 0, 0] });
+        await (renderTask as any).promise;
+      } catch (error) {
+        if (!cancelled) setPdfPreviewError(true);
+      }
+    };
+    void renderFirstPage();
+    return () => {
+      cancelled = true;
+      try { renderTask?.cancel(); } catch { /* render already completed */ }
+      void loadingTask?.destroy().catch(() => undefined);
+    };
+  }, [isPdf, url]);
   if (failed) return <p className="my-2 text-xs text-muted-foreground">Attachment unavailable.</p>;
   if (isAudio) return url ? <audio className="my-2 max-w-full" controls preload="metadata" src={url}>Audio playback is not supported.</audio> : <p className="my-2 text-xs text-muted-foreground">Loading audio…</p>;
   if (!isOwnMessage) return <div className="my-2 flex items-center gap-2 rounded-md border border-current/20 bg-background/10 p-2 text-left"><Paperclip className="size-4 shrink-0" /><span className="max-w-48 truncate text-xs">{fileName}</span>{url ? <a href={url} download={fileName} onPointerDown={(event) => event.stopPropagation()} onClick={(event) => event.stopPropagation()} className="ml-auto text-xs font-semibold underline">Download</a> : <span className="ml-auto text-xs">Loading…</span>}</div>;
@@ -568,7 +613,7 @@ function MessageAttachmentFile({ path, isOwnMessage = false, expiresAt }: { path
   return (
     <div className="my-1 w-[264px] max-w-full rounded-2xl border border-slate-200 bg-white p-3 text-left text-slate-800 shadow-sm">
       <div onPointerDown={stopMessageGesture} onClick={stopMessageGesture} className="mb-3 h-36 overflow-hidden rounded-xl border border-slate-200 bg-slate-100">
-        {isPdf && url ? <iframe title={fileName + " preview"} src={url + "#toolbar=0&navpanes=0&scrollbar=0&view=FitH"} className="pointer-events-none h-full w-full border-0 bg-white" /> :
+        {isPdf && url ? <div className="flex h-full w-full items-start justify-center overflow-hidden bg-white"><canvas ref={pdfCanvasRef} aria-label={fileName + " first-page preview"} className="block max-w-full" />{pdfPreviewError ? <span className="absolute self-center px-3 text-center text-[10px] text-slate-500">PDF preview unavailable. Use Open to view the document.</span> : null}</div> :
           isSpreadsheet && previewText !== null && previewText ? <div className="h-full overflow-hidden bg-white p-1"><table className="w-full table-fixed border-collapse text-[7px] leading-3"><tbody>{spreadsheetRows.map((row, index) => <tr key={index}>{row.map((cell, cellIndex) => <td key={cellIndex} className="truncate border border-slate-200 px-1 py-0.5">{cell}</td>)}</tr>)}</tbody></table></div> :
           previewText !== null && previewText ? <pre className="h-full overflow-hidden whitespace-pre-wrap break-words bg-white p-2 text-left font-mono text-[9px] leading-[1.35] text-slate-600">{previewText.slice(0, 5000)}</pre> :
           <div className="flex h-full flex-col items-center justify-center gap-2 px-3"><FileText aria-hidden="true" className="size-10 text-slate-500" /><span className="text-[10px] font-semibold tracking-[0.12em] text-slate-500">{fileTypeLabel}</span><span className="text-center text-[10px] text-slate-400">{previewText === "" ? "Preview unavailable for this format" : "Preparing file preview…"}</span></div>}
