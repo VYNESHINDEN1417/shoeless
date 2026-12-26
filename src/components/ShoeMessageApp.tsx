@@ -1718,14 +1718,13 @@ export function ShoeMessageApp() {
     : conversationSizeLoading
       ? "Calculating…"
       : "Unavailable";
+  const latestOwnMessage = [...visibleMessages].reverse().find((message) => getMessageAccountId(message.sender_id) === activeAccount) ?? null;
   const partnerReadTimestamp = partnerLastSeen ? new Date(partnerLastSeen).getTime() : Number.NaN;
-  const lastSeenMessageId = visibleMessages.reduce<string | null>((lastSeenId, message) => {
-    const messageAccount = message.sender_id.startsWith("222222:") ? "222222" : "042521";
-    return messageAccount === activeAccount && Number.isFinite(partnerReadTimestamp) &&
-      new Date(message.created_at).getTime() <= partnerReadTimestamp
-      ? message.id
-      : lastSeenId;
-  }, null);
+  const latestOwnMessageSeen = Boolean(
+    latestOwnMessage &&
+    Number.isFinite(partnerReadTimestamp) &&
+    new Date(latestOwnMessage.created_at).getTime() <= partnerReadTimestamp
+  );
 
 
   if (screen === "conversation" && conversationSettingsOpen) {
@@ -2363,10 +2362,11 @@ export function ShoeMessageApp() {
                         </div>
                       ) : null}
                     </div>
-                    {isOwnMessage && message.id === lastSeenMessageId && partnerLastSeen ? (
-                      <p className="mt-1 text-[10px] text-muted-foreground">
-                        Seen {formatTime(partnerLastSeen)}
-                      </p>
+                    {isOwnMessage && message.id === latestOwnMessage?.id ? (
+                      <span aria-label={latestOwnMessageSeen ? "Seen" : "Sent"} title={latestOwnMessageSeen ? "Seen" : "Sent"} className={`mt-1 inline-flex items-center justify-end gap-0.5 ${latestOwnMessageSeen ? "text-blue-500" : "text-muted-foreground"}`}>
+                        <Check aria-hidden="true" className="size-3" />
+                        {latestOwnMessageSeen ? <Check aria-hidden="true" className="-ml-2 size-3" /> : null}
+                      </span>
                     ) : null}
                   </div>
                   </article>
