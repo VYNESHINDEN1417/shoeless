@@ -2549,7 +2549,7 @@ export function ShoeMessageApp() {
                         <p className="whitespace-pre-wrap break-words text-sm">{displayedText}</p>
                       ) : null}
                       {!isDeletedMessage && messageReactions.length > 0 ? (
-                        <div className="absolute bottom-[5px] right-[-3px] z-20 flex translate-y-1/2 items-center gap-1">
+                        <div className="absolute bottom-[5px] right-[-3px] z-[60] flex translate-y-1/2 items-center gap-1">
                           {(["heart", "laugh", "like"] as const).map((reactionType) => {
                             const matching = messageReactions.filter((reaction) => reaction.reaction === reactionType);
                             if (matching.length === 0) return null;
