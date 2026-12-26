@@ -81,7 +81,14 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
     meta: [
       { charSet: "utf-8" },
       { name: "viewport", content: "width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" },
-      { title: "shoeshoe — catalogue and notes" },
+      { title: "Shoeless" },
+      { name: "description", content: "A private space for two." },
+      { name: "theme-color", content: "#eaf4ff" },
+      { name: "application-name", content: "Shoeless" },
+      { name: "mobile-web-app-capable", content: "yes" },
+      { name: "apple-mobile-web-app-capable", content: "yes" },
+      { name: "apple-mobile-web-app-title", content: "Shoeless" },
+      { name: "apple-mobile-web-app-status-bar-style", content: "default" },
       { name: "description", content: "A minimal checkerboard sneaker catalogue." },
       { name: "author", content: "Lovable" },
       { property: "og:title", content: "shoeshoe — catalogue and notes" },
@@ -95,6 +102,7 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
         rel: "stylesheet",
         href: appCss,
       },
+      { rel: "manifest", href: "/manifest.webmanifest" },
       { rel: "icon", href: "/images%20(5).png", type: "image/png", sizes: "554x554" },
       { rel: "apple-touch-icon", href: "/images%20(5).png" },
     ],
@@ -121,6 +129,13 @@ function RootShell({ children }: { children: ReactNode }) {
 
 function RootComponent() {
   const { queryClient } = Route.useRouteContext();
+
+  useEffect(() => {
+    if (!("serviceWorker" in navigator)) return;
+    navigator.serviceWorker.register("/sw.js", { scope: "/" }).catch((error) => {
+      console.warn("Shoeless service worker registration failed:", error);
+    });
+  }, []);
 
   return (
     <QueryClientProvider client={queryClient}>
