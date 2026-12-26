@@ -455,7 +455,7 @@ function MessageAttachmentImage({ path, onDoubleTap, onExpire, isNsfw = false, i
 
 
 
-function MessageAttachmentFile({ path, isOwnMessage = false }: { path: string; isOwnMessage?: boolean }) {
+function MessageAttachmentFile({ path, isOwnMessage = false, expiresAt }: { path: string; isOwnMessage?: boolean; expiresAt?: string | null }) {
   const [url, setUrl] = useState<string | null>(null);
   const [failed, setFailed] = useState(false);
   const fileName = path.split("/").pop()?.replace(/^[0-9a-f-]{36}-/i, "") || "Attachment";
@@ -500,7 +500,7 @@ function MessageAttachmentFile({ path, isOwnMessage = false }: { path: string; i
         <span className="text-[10px] font-semibold tracking-[0.12em] text-slate-500">{fileTypeLabel}</span>
         <span className="text-[10px] text-slate-400">Document preview</span>
       </div>
-      <p className="mb-3 truncate text-sm font-semibold" title={fileName}>{fileName}</p>
+      <div className="mb-3 flex min-w-0 flex-wrap items-baseline gap-x-1.5 gap-y-0.5"><p className="min-w-0 truncate text-sm font-semibold" title={fileName}>{fileName}</p>{expiresAt ? <span className="shrink-0 text-[10px] font-medium text-red-600">(Expires at {new Date(expiresAt).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })})</span> : null}</div>
       <div className="grid grid-cols-2 gap-2">
         <button
           type="button"
@@ -2396,13 +2396,13 @@ export function ShoeMessageApp() {
                         <>
                           {/\.(jpe?g|png|webp)$/i.test(message.attachment_path)
                             ? <MessageAttachmentImage path={message.attachment_path} isNsfw={parsedReply.isNsfw} isOwnMessage={isOwnMessage} createdAt={message.created_at} onExpire={() => queueExpiredImageDeletion(message)} onDoubleTap={() => void toggleMessageReaction(message.id, "heart")} />
-                            : <MessageAttachmentFile path={message.attachment_path} isOwnMessage={isOwnMessage} />}
-                          {message.attachment_expires_at && !/\.(jpe?g|png|webp)$/i.test(message.attachment_path) ? <p className="mt-1 text-[10px] opacity-75">File expires at {new Date(message.attachment_expires_at).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })} (2-hour limit)</p> : null}
+                            : <MessageAttachmentFile path={message.attachment_path} isOwnMessage={isOwnMessage} expiresAt={message.attachment_expires_at} />}
+                          
                         </>
                       ) : message.attachment_expires_at ? (
                         <p className="my-1 text-[10px] italic text-muted-foreground">Attachment expired and was automatically deleted after 2 hours.</p>
                       ) : null}
-                      {!isDeletedMessage && !isImageOnlyMessage ? (
+                      {!isDeletedMessage && !isImageOnlyMessage && !(isOwnMessage && isDocumentAttachmentMessage) ? (
                         <p className="whitespace-pre-wrap break-words text-sm">{displayedText}</p>
                       ) : null}
                       {!isDeletedMessage && messageReactions.length > 0 ? (
