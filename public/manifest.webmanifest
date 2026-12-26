@@ -1,0 +1,30 @@
+{
+  "id": "/",
+  "name": "Shoeless",
+  "short_name": "Shoeless",
+  "description": "A private space for two.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "display_override": [
+    "standalone",
+    "minimal-ui"
+  ],
+  "orientation": "any",
+  "background_color": "#ffffff",
+  "theme_color": "#eaf4ff",
+  "icons": [
+    {
+      "src": "/images%20(5).png",
+      "sizes": "192x192 512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/images%20(5).png",
+      "sizes": "192x192 512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}
