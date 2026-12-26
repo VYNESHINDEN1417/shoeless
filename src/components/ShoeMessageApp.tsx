@@ -562,28 +562,51 @@ function MessageAttachmentFile({ path, isOwnMessage = false, expiresAt }: { path
     return () => { active = false; if (objectUrl) URL.revokeObjectURL(objectUrl); };
   }, [path, isTextPreview, isOfficePreview, extension]);
   useEffect(() => {
-    if (!isPdf || !url || !pdfCanvasRef.current) return;
+    if (!isPdf || !url) return;
     let cancelled = false;
     let renderTask: { cancel: () => void } | null = null;
     let loadingTask: { destroy: () => Promise<void> } | null = null;
+    const loadPdfJs = () => new Promise<any>((resolve, reject) => {
+      const existing = (window as Window & { pdfjsLib?: any }).pdfjsLib;
+      if (existing) { resolve(existing); return; }
+      const script = document.querySelector<HTMLScriptElement>('script[data-shoeless-pdfjs="true"]');
+      if (script) {
+        script.addEventListener("load", () => resolve((window as Window & { pdfjsLib?: any }).pdfjsLib), { once: true });
+        script.addEventListener("error", () => reject(new Error("PDF renderer failed to load")), { once: true });
+        return;
+      }
+      const nextScript = document.createElement("script");
+      nextScript.src = "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js";
+      nextScript.async = true;
+      nextScript.crossOrigin = "anonymous";
+      nextScript.dataset.shoelessPdfjs = "true";
+      nextScript.onload = () => {
+        const library = (window as Window & { pdfjsLib?: any }).pdfjsLib;
+        if (library) resolve(library);
+        else reject(new Error("PDF renderer did not initialize"));
+      };
+      nextScript.onerror = () => reject(new Error("PDF renderer failed to load"));
+      document.head.appendChild(nextScript);
+    });
     const renderFirstPage = async () => {
       try {
-        // PDF.js paints the page into a canvas because Android WebView does not reliably render PDF iframes.
-        const pdfjs = await import(/* @vite-ignore */ "https://cdn.jsdelivr.net/npm/pdfjs-dist@4.10.38/build/pdf.min.mjs") as any;
-        if (cancelled || !pdfCanvasRef.current) return;
-        pdfjs.GlobalWorkerOptions.workerSrc = "https://cdn.jsdelivr.net/npm/pdfjs-dist@4.10.38/build/pdf.worker.min.mjs";
+        // Use the classic PDF.js build for Android WebView compatibility; never depend on its native PDF iframe support.
+        const pdfjs = await loadPdfJs();
+        if (cancelled) return;
+        pdfjs.GlobalWorkerOptions.workerSrc = "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
         const response = await fetch(url);
         if (!response.ok) throw new Error("Unable to read PDF preview");
-        const bytes = await response.arrayBuffer();
+        const bytes = new Uint8Array(await response.arrayBuffer());
         if (cancelled) return;
-        loadingTask = pdfjs.getDocument({ data: bytes });
+        loadingTask = pdfjs.getDocument({ data: bytes, isEvalSupported: false });
         const pdf = await (loadingTask as any).promise;
         const page = await pdf.getPage(1);
-        if (cancelled || !pdfCanvasRef.current) return;
+        if (cancelled) return;
+        const canvas = pdfCanvasRef.current;
+        if (!canvas) return;
         const baseViewport = page.getViewport({ scale: 1 });
         const scale = Math.min(248 / baseViewport.width, 1);
         const viewport = page.getViewport({ scale });
-        const canvas = pdfCanvasRef.current;
         const context = canvas.getContext("2d");
         if (!context) throw new Error("Canvas unavailable");
         const pixelRatio = Math.min(window.devicePixelRatio || 1, 2);
