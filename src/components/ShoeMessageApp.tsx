@@ -2531,7 +2531,18 @@ export function ShoeMessageApp() {
                           
                         </>
                       ) : message.attachment_expires_at ? (
-                        <p className="my-1 text-[10px] italic text-muted-foreground">Attachment expired and was automatically deleted after 2 hours.</p>
+                        <div className="my-1 w-[264px] max-w-full rounded-2xl border border-slate-200 bg-white p-3 text-left text-slate-800 shadow-sm">
+                          <div className="mb-3 flex h-36 flex-col items-center justify-center gap-2 overflow-hidden rounded-xl border border-slate-200 bg-slate-100 px-4 text-center shadow-[inset_0_2px_10px_rgba(15,23,42,0.22)]">
+                            <FileText aria-hidden="true" className="size-9 text-slate-400" />
+                            <span className="text-[10px] font-bold tracking-[0.14em] text-red-600">FILE EXPIRED</span>
+                            <span className="text-[11px] text-slate-500">This attachment is no longer available.</span>
+                          </div>
+                          <p className="mb-3 text-sm font-semibold">File attachment <span className="text-[10px] font-semibold text-red-600">(Expired)</span></p>
+                          <div className="grid grid-cols-2 gap-2">
+                            <button type="button" disabled className="inline-flex h-9 items-center justify-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2 text-xs font-semibold text-slate-400 opacity-50"><BookOpen aria-hidden="true" className="size-4" />Open</button>
+                            <button type="button" disabled className="inline-flex h-9 items-center justify-center gap-1.5 rounded-lg bg-blue-600 px-2 text-xs font-semibold text-white opacity-40"><Download aria-hidden="true" className="size-4" />Expired</button>
+                          </div>
+                        </div>
                       ) : null}
                       {!isDeletedMessage && !isImageOnlyMessage && !(isOwnMessage && isDocumentAttachmentMessage) ? (
                         <p className="whitespace-pre-wrap break-words text-sm">{displayedText}</p>
