@@ -457,13 +457,16 @@ function MessageAttachmentImage({ path, onDoubleTap, onExpire, isNsfw = false, i
 
 function MessageAttachmentFile({ path, isOwnMessage = false, expiresAt }: { path: string; isOwnMessage?: boolean; expiresAt?: string | null }) {
   const [url, setUrl] = useState<string | null>(null);
+  const [previewText, setPreviewText] = useState<string | null>(null);
   const [failed, setFailed] = useState(false);
   const fileName = path.split("/").pop()?.replace(/^[0-9a-f-]{36}-/i, "") || "Attachment";
   const extension = fileName.split(".").pop()?.toLowerCase() ?? "";
   const isAudio = /\.(mp3|m4a|wav|ogg|webm)$/i.test(fileName);
   const isArchive = ["zip", "rar", "7z", "tar", "gz"].includes(extension);
-  const fileTypeLabel = extension === "pdf" ? "PDF DOCUMENT"
-    : ["txt", "md", "rtf"].includes(extension) ? "TEXT DOCUMENT"
+  const isPdf = extension === "pdf";
+  const isTextPreview = ["txt", "md", "csv", "log", "json", "xml", "html", "css", "js", "ts", "rtf"].includes(extension);
+  const fileTypeLabel = isPdf ? "PDF DOCUMENT"
+    : ["txt", "md", "rtf", "log"].includes(extension) ? "TEXT DOCUMENT"
     : ["doc", "docx", "odt"].includes(extension) ? "WORD DOCUMENT"
     : ["xls", "xlsx", "csv"].includes(extension) ? "SPREADSHEET"
     : ["ppt", "pptx"].includes(extension) ? "PRESENTATION"
@@ -472,14 +475,24 @@ function MessageAttachmentFile({ path, isOwnMessage = false, expiresAt }: { path
   useEffect(() => {
     let active = true;
     let objectUrl: string | null = null;
-    void supabase.storage.from("shoe-attachments").download(path).then(({ data, error }) => {
+    void supabase.storage.from("shoe-attachments").download(path).then(async ({ data, error }) => {
       if (!active) return;
       if (error || !data) { setFailed(true); return; }
       objectUrl = URL.createObjectURL(data);
       setUrl(objectUrl);
+      if (isTextPreview) {
+        try {
+          const content = await data.text();
+          if (active) setPreviewText(content.slice(0, 12000));
+        } catch {
+          if (active) setPreviewText("");
+        }
+      }
+    }).catch(() => {
+      if (active) setFailed(true);
     });
     return () => { active = false; if (objectUrl) URL.revokeObjectURL(objectUrl); };
-  }, [path]);
+  }, [path, isTextPreview]);
   if (failed) return <p className="my-2 text-xs text-muted-foreground">Attachment unavailable.</p>;
   if (isAudio) return url ? <audio className="my-2 max-w-full" controls preload="metadata" src={url}>Audio playback is not supported.</audio> : <p className="my-2 text-xs text-muted-foreground">Loading audio…</p>;
 
@@ -495,10 +508,18 @@ function MessageAttachmentFile({ path, isOwnMessage = false, expiresAt }: { path
 
   return (
     <div className="my-1 w-[264px] max-w-full rounded-2xl border border-slate-200 bg-white p-3 text-left text-slate-800 shadow-sm">
-      <div className="mb-3 flex h-28 flex-col items-center justify-center gap-2 rounded-xl bg-slate-100 px-3">
-        {isArchive ? <FileArchive aria-hidden="true" className="size-10 text-amber-600" /> : <FileText aria-hidden="true" className={`size-10 ${extension === "pdf" ? "text-red-500" : "text-slate-500"}`} />}
-        <span className="text-[10px] font-semibold tracking-[0.12em] text-slate-500">{fileTypeLabel}</span>
-        <span className="text-[10px] text-slate-400">Document preview</span>
+      <div onPointerDown={stopMessageGesture} onClick={stopMessageGesture} className="mb-3 h-28 overflow-hidden rounded-xl bg-slate-100">
+        {isPdf && url ? (
+          <iframe title={`${fileName} preview`} src={`${url}#toolbar=0&navpanes=0&scrollbar=0&view=FitH`} className="pointer-events-none h-full w-full border-0 bg-white" />
+        ) : isTextPreview && previewText !== null ? (
+          <pre className="h-full overflow-hidden whitespace-pre-wrap break-words p-2 text-left font-mono text-[9px] leading-[1.35] text-slate-600">{previewText || "This text file is empty."}</pre>
+        ) : (
+          <div className="flex h-full flex-col items-center justify-center gap-2 px-3">
+            {isArchive ? <FileArchive aria-hidden="true" className="size-10 text-amber-600" /> : <FileText aria-hidden="true" className={`size-10 ${isPdf ? "text-red-500" : "text-slate-500"}`} />}
+            <span className="text-[10px] font-semibold tracking-[0.12em] text-slate-500">{fileTypeLabel}</span>
+            <span className="text-center text-[10px] text-slate-400">{url ? "Preview unavailable for this format" : "Loading file preview…"}</span>
+          </div>
+        )}
       </div>
       <div className="mb-3 flex min-w-0 flex-wrap items-baseline gap-x-1.5 gap-y-0.5"><p className="min-w-0 truncate text-sm font-semibold" title={fileName}>{fileName}</p>{expiresAt ? <span className="shrink-0 text-[10px] font-medium text-red-600">(Expires at {new Date(expiresAt).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })})</span> : null}</div>
       <div className="grid grid-cols-2 gap-2">
