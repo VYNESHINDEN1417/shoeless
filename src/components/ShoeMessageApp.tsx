@@ -2545,7 +2545,7 @@ export function ShoeMessageApp() {
                           </div>
                         </div>
                       ) : null}
-                      {!isDeletedMessage && !isImageOnlyMessage && !(isOwnMessage && isDocumentAttachmentMessage) ? (
+                      {!isDeletedMessage && !isImageOnlyMessage && !(isOwnMessage && isDocumentAttachmentMessage) && !isExpiredDocumentAttachmentMessage ? (
                         <p className="whitespace-pre-wrap break-words text-sm">{displayedText}</p>
                       ) : null}
                       {!isDeletedMessage && messageReactions.length > 0 ? (
