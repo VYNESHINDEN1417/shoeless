@@ -167,9 +167,9 @@ function formatLastSeen(lastSeen: string | null) {
 }
 
 function isMessageOwnedByAccount(message: ShoeMessageRow, senderId: string, legacySenderId: string, accountId: string) {
-  // Exact device IDs cover legacy unprefixed messages; account-prefixed IDs
-  // cover messages sent from another device under the same participant.
-  return message.sender_id === senderId || Boolean(legacySenderId && message.sender_id === legacySenderId) || message.sender_id.startsWith(`${accountId}:`);
+  // Exact device IDs cover the current and legacy local sessions. Account-prefixed
+  // IDs cover other devices, while legacy bare UUIDs belong to the MAMI account.
+  return message.sender_id === senderId || Boolean(legacySenderId && message.sender_id === legacySenderId) || message.sender_id.startsWith(`${accountId}:`) || getMessageAccountId(message.sender_id) === accountId;
 }
 
 function getMessageAccountId(senderId: string) {
