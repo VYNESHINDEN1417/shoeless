@@ -217,10 +217,11 @@ function formatBytes(bytes: number) {
   return `${(bytes / (1024 * 1024 * 1024)).toFixed(2)} GB`;
 }
 
-function MessageAttachmentImage({ path, onDoubleTap, onExpire, isNsfw = false, isOwnMessage = false, createdAt }: { path: string; onDoubleTap: () => void; onExpire: () => Promise<void>; isNsfw?: boolean; isOwnMessage?: boolean; createdAt: string }) {
+function MessageAttachmentImage({ path, onDoubleTap, onExpire, isNsfw = false, isOwnMessage = false, createdAt, expiresAt }: { path: string; onDoubleTap: () => void; onExpire: () => Promise<void>; isNsfw?: boolean; isOwnMessage?: boolean; createdAt: string; expiresAt?: string | null }) {
   const [dialogOpen, setDialogOpen] = useState(false);
   const [now, setNow] = useState(() => Date.now());
-  const nsfwExpiresAt = new Date(createdAt).getTime() + 10 * 60 * 1000;
+  const parsedExpiry = expiresAt ? new Date(expiresAt).getTime() : Number.NaN;
+  const nsfwExpiresAt = Number.isFinite(parsedExpiry) ? parsedExpiry : new Date(createdAt).getTime() + 10 * 60 * 1000;
   const nsfwRemainingMs = Math.max(0, nsfwExpiresAt - now);
   const nsfwCountdown = `${String(Math.floor(nsfwRemainingMs / 60000)).padStart(2, "0")}:${String(Math.floor((nsfwRemainingMs % 60000) / 1000)).padStart(2, "0")}`;
   const [revealed, setRevealed] = useState(!isNsfw);
@@ -954,6 +955,7 @@ export function ShoeMessageApp() {
   const replySwipeRef = useRef<{ messageId: string; startX: number; startY: number; active: boolean; offset: number } | null>(null);
   const [selectedImage, setSelectedImage] = useState<File | null>(null);
   const [selectedImageIsNsfw, setSelectedImageIsNsfw] = useState(false);
+  const [selectedImageExpiryMinutes, setSelectedImageExpiryMinutes] = useState(10);
   const [emojiPickerOpen, setEmojiPickerOpen] = useState(false);
   const [isRecording, setIsRecording] = useState(false);
   const [recordingError, setRecordingError] = useState("");
@@ -1267,7 +1269,7 @@ export function ShoeMessageApp() {
     previousScreenRef.current = screen;
   }, [messages, screen]);
 
-  async function insertMessage(content: string, shoeId: number | null, attachmentPath: string | null = null, replyToId: string | null = null, isNsfw = false) {
+  async function insertMessage(content: string, shoeId: number | null, attachmentPath: string | null = null, replyToId: string | null = null, isNsfw = false, nsfwExpiryMinutes = 10) {
     if (!senderId) {
       if (attachmentPath) setAttachmentError("The image was uploaded, but it could not be attached because your sender session is unavailable. Sign in again and retry.");
       return false;
@@ -1276,7 +1278,7 @@ export function ShoeMessageApp() {
     try {
       const { data, error } = await supabase
         .from("shoe_messages")
-        .insert({ content: encodeReplyContent(content, replyToId, isNsfw), shoe_id: shoeId, sender_id: senderId, attachment_path: attachmentPath, conversation_id: activeConversationId })
+        .insert({ content: encodeReplyContent(content, replyToId, isNsfw), shoe_id: shoeId, sender_id: senderId, attachment_path: attachmentPath, attachment_expires_at: isNsfw && attachmentPath ? new Date(Date.now() + nsfwExpiryMinutes * 60_000).toISOString() : null, conversation_id: activeConversationId })
         .select("id, content, shoe_id, sender_id, created_at, attachment_path, attachment_expires_at, conversation_id")
         .single();
 
@@ -1851,7 +1853,7 @@ export function ShoeMessageApp() {
     }
 
     const fallbackContent = selectedImage?.type.startsWith("audio/") ? "Audio message" : selectedImage?.type.startsWith("image/") ? "Image attachment" : "File attachment";
-    const sent = await insertMessage(content || fallbackContent, null, attachmentPath, replyTargetId, Boolean(selectedImage?.type.startsWith("image/") && selectedImageIsNsfw));
+    const sent = await insertMessage(content || fallbackContent, null, attachmentPath, replyTargetId, Boolean(selectedImage?.type.startsWith("image/") && selectedImageIsNsfw), selectedImageExpiryMinutes);
     setIsSending(false);
 
     if (sent) {
@@ -2527,7 +2529,7 @@ export function ShoeMessageApp() {
                       {isDeletedMessage ? <p className={`py-1 text-sm italic ${isOwnMessage ? "text-blue-100" : "text-muted-foreground"}`}>Deleted a message</p> : message.attachment_path ? (
                         <>
                           {/\.(jpe?g|png|webp)$/i.test(message.attachment_path)
-                            ? <MessageAttachmentImage path={message.attachment_path} isNsfw={parsedReply.isNsfw} isOwnMessage={isOwnMessage} createdAt={message.created_at} onExpire={() => queueExpiredImageDeletion(message)} onDoubleTap={() => void toggleMessageReaction(message.id, "heart")} />
+                            ? <MessageAttachmentImage path={message.attachment_path} isNsfw={parsedReply.isNsfw} isOwnMessage={isOwnMessage} createdAt={message.created_at} expiresAt={message.attachment_expires_at} onExpire={() => queueExpiredImageDeletion(message)} onDoubleTap={() => void toggleMessageReaction(message.id, "heart")} />
                             : <MessageAttachmentFile path={message.attachment_path} isOwnMessage={isOwnMessage} expiresAt={message.attachment_expires_at} />}
                           
                         </>
@@ -2611,6 +2613,7 @@ export function ShoeMessageApp() {
             <input ref={cameraInputRef} type="file" accept="image/*" capture="environment" aria-label="Take a photo" className="sr-only" onChange={(event) => { setSelectedImageIsNsfw(false); handleImageSelection(event); }} />
             <input ref={fileInputRef} type="file" aria-label="Attach a file" className="sr-only" onChange={handleImageSelection} />
             {replyTargetId ? (() => { const target = visibleMessageById.get(replyTargetId); if (!target) return null; const targetBody = parseReplyContent(target.content).body; const targetPreview = target.attachment_path ? (/\.(jpe?g|png|webp)$/i.test(target.attachment_path) ? "Photo" : "File attachment") : targetBody; return <div className="flex items-center gap-2 rounded-2xl border border-white/10 bg-slate-800/90 px-3 py-2 text-white/80"><div className="min-w-0 flex-1 border-l-[3px] border-[#a9bbff]/80 pl-2 opacity-75"><p className="text-[10px] font-semibold">{getMessageAccountId(target.sender_id) === activeAccount ? "You" : getMessageAccountId(target.sender_id)}</p><p className="truncate text-xs">{targetPreview}</p></div><button type="button" aria-label="Cancel reply" onClick={() => setReplyTargetId(null)} className="grid size-7 shrink-0 place-items-center rounded-full text-white/70 hover:bg-white/10"><X className="size-4" /></button></div>; })() : null}
+            {selectedImage && selectedImageIsNsfw ? <div className="flex w-fit max-w-full flex-wrap items-center gap-1.5 rounded-full border border-amber-400/25 bg-slate-900/90 px-2 py-1.5 shadow-md" aria-label="18 plus image expiry duration">{[{ label: "10 minutes", value: 10 }, { label: "20 minutes", value: 20 }, { label: "30 minutes", value: 30 }, { label: "1hr", value: 60 }, { label: "2hr", value: 120 }, { label: "3hr", value: 180 }].map((option) => <button key={option.value} type="button" aria-pressed={selectedImageExpiryMinutes === option.value} disabled={isSending} onClick={() => setSelectedImageExpiryMinutes(option.value)} className={`rounded-full border px-2.5 py-1 text-[10px] font-semibold transition-colors disabled:opacity-40 ${selectedImageExpiryMinutes === option.value ? "border-amber-300 bg-amber-300 text-slate-950" : "border-white/15 bg-white/5 text-white/75 hover:bg-white/10"}`}>{option.label}</button>)}</div> : null}
             {selectedImage ? (
               <div className="relative flex min-w-0 items-center gap-3 overflow-hidden rounded-full border border-white/10 bg-slate-800/95 py-2 pl-2.5 pr-2.5 text-white shadow-lg">
                 {previewUrl && selectedImage.type.startsWith("image/") ? (
@@ -2633,7 +2636,7 @@ export function ShoeMessageApp() {
                 <button type="button" aria-label="Change attachment" title="Change attachment" disabled={isSending} onClick={() => imageInputRef.current?.click()} className="grid size-8 shrink-0 place-items-center rounded-full text-[#a9bbff] transition-colors hover:bg-white/10 hover:text-white disabled:opacity-40">
                   <RefreshCw aria-hidden="true" className="size-4" />
                 </button>
-                {selectedImage.type.startsWith("image/") ? <button type="button" aria-pressed={selectedImageIsNsfw} aria-label={selectedImageIsNsfw ? "Disable 18+ image warning" : "Mark image as 18+"} title="Mark as 18+ sensitive image" disabled={isSending} onClick={() => setSelectedImageIsNsfw((value) => !value)} className={`grid h-8 min-w-9 shrink-0 place-items-center rounded-full border px-2 text-[11px] font-bold transition-colors disabled:opacity-40 ${selectedImageIsNsfw ? "border-amber-400/60 bg-amber-400/15 text-amber-300" : "border-white/15 text-white/65 hover:bg-white/10 hover:text-white"}`}>+18</button> : null}
+                {selectedImage.type.startsWith("image/") ? <button type="button" aria-pressed={selectedImageIsNsfw} aria-label={selectedImageIsNsfw ? "Disable 18+ image warning" : "Mark image as 18+"} title="Mark as 18+ sensitive image" disabled={isSending} onClick={() => setSelectedImageIsNsfw((value) => { if (value) setSelectedImageExpiryMinutes(10); return !value; })} className={`grid h-8 min-w-9 shrink-0 place-items-center rounded-full border px-2 text-[11px] font-bold transition-colors disabled:opacity-40 ${selectedImageIsNsfw ? "border-amber-400/60 bg-amber-400/15 text-amber-300" : "border-white/15 text-white/65 hover:bg-white/10 hover:text-white"}`}>+18</button> : null}
                 <button
                   type="button"
                   aria-label="Remove selected attachment"
