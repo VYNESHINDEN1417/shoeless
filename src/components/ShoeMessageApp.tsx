@@ -2788,6 +2788,7 @@ export function ShoeMessageApp() {
               const quotedMessage = parsedReply.replyToId ? visibleMessageById.get(parsedReply.replyToId) ?? null : null;
               const quotedBody = quotedMessage ? parseReplyContent(quotedMessage.content).body : "";
               const isImageOnlyMessage = message.attachment_path !== null && parsedReply.body === "Image attachment";
+              const isEmojiOnlyMessage = !message.attachment_path && displayedText.trim().length > 0 && /^[\p{Extended_Pictographic}\p{Emoji_Presentation}\uFE0F\u200D\u20E3\p{Emoji_Modifier}\s]+$/u.test(displayedText.trim());
               const isDocumentAttachmentMessage = Boolean(message.attachment_path && !/\.(jpe?g|png|webp|mp3|m4a|wav|ogg|webm)$/i.test(message.attachment_path));
               const isExpiredDocumentAttachmentMessage = Boolean(!message.attachment_path && message.attachment_expires_at && displayedText === "File attachment");
               const messageReactions = reactionsByMessageId.get(message.id) ?? [];
@@ -2829,7 +2830,7 @@ export function ShoeMessageApp() {
                     <div
                       style={{ width: "fit-content", maxWidth: "100%", touchAction: "pan-y", userSelect: "none", WebkitUserSelect: "none", WebkitTouchCallout: "none", transform: "translate3d(0, 0, 0)", transition: "transform 160ms cubic-bezier(.2,.8,.2,1)", ...(isOwnMessage && isImageOnlyMessage ? { display: "flex", justifyContent: "flex-end", marginLeft: "auto", marginRight: 0 } : {}) }}
                       data-message-action-target={openDeletePanelMessageId === message.id ? "true" : undefined}
-                      className={`relative z-10 touch-pan-y select-none shadow-none transition-shadow duration-200 ease-out [&_*]:select-none [&_*]:[-webkit-touch-callout:none] ${quotedMessage ? "-mt-3 opacity-90" : ""} ${spotlightMessageId === message.id && !isImageOnlyMessage ? "shadow-[0_6px_18px_rgba(0,0,0,0.26)]" : ""} ${isImageOnlyMessage ? (isOwnMessage ? "ml-auto w-fit max-w-full rounded-none bg-transparent p-0 text-white" : "mr-auto w-fit max-w-full rounded-none bg-transparent p-0 text-white") : ((isDocumentAttachmentMessage && isOwnMessage) || isExpiredDocumentAttachmentMessage) ? `${isOwnMessage ? "ml-auto" : "mr-auto"} w-fit max-w-full rounded-none bg-transparent p-0 text-slate-800` : `rounded-3xl px-3 py-2.5 ${isOwnMessage ? `${bubbleTailClass} bg-blue-600 text-white` : `${continuesSequence ? continuesIntoNext ? "rounded-tl-md rounded-bl-md" : "rounded-tl-md" : "rounded-bl-md"} bg-slate-100 text-slate-800 dark:bg-slate-200 dark:text-slate-900`}`}`}
+                      className={`relative z-10 touch-pan-y select-none shadow-none transition-shadow duration-200 ease-out [&_*]:select-none [&_*]:[-webkit-touch-callout:none] ${quotedMessage ? "-mt-3 opacity-90" : ""} ${spotlightMessageId === message.id && !isImageOnlyMessage ? "shadow-[0_6px_18px_rgba(0,0,0,0.26)]" : ""} ${isImageOnlyMessage ? (isOwnMessage ? "ml-auto w-fit max-w-full rounded-none bg-transparent p-0 text-white" : "mr-auto w-fit max-w-full rounded-none bg-transparent p-0 text-white") : isEmojiOnlyMessage ? "w-fit max-w-full rounded-none bg-transparent p-0 text-inherit" : ((isDocumentAttachmentMessage && isOwnMessage) || isExpiredDocumentAttachmentMessage) ? `${isOwnMessage ? "ml-auto" : "mr-auto"} w-fit max-w-full rounded-none bg-transparent p-0 text-slate-800` : `rounded-3xl px-3 py-2.5 ${isOwnMessage ? `${bubbleTailClass} bg-blue-600 text-white` : `${continuesSequence ? continuesIntoNext ? "rounded-tl-md rounded-bl-md" : "rounded-tl-md" : "rounded-bl-md"} bg-slate-100 text-slate-800 dark:bg-slate-200 dark:text-slate-900`}`}`}
                       onPointerDown={(event) => { if (isDeletedMessage) return; if (isImageOnlyMessage && !(event.target instanceof Element && event.target.closest("[data-message-image-hitbox]"))) return; startReplySwipe(message.id, isOwnMessage, event); startMessageLongPress(message.id, isOwnMessage, event); }}
                       onPointerMove={(event) => { if (!isDeletedMessage) moveReplySwipe(message.id, isOwnMessage, event); }}
                       onPointerUp={(event) => { if (!isDeletedMessage) endReplySwipe(message.id, event); }}
@@ -2868,7 +2869,7 @@ export function ShoeMessageApp() {
                         </div>
                       ) : null}
                       {!isDeletedMessage && !isImageOnlyMessage && !(isOwnMessage && isDocumentAttachmentMessage) && !isExpiredDocumentAttachmentMessage ? (
-                        <p className="whitespace-pre-wrap break-words text-sm">{renderFluentEmojiText(displayedText)}</p>
+                        <p className={`whitespace-pre-wrap break-words ${isEmojiOnlyMessage ? "text-[130%]" : "text-sm"}`}>{renderFluentEmojiText(displayedText)}</p>
                       ) : null}
                       {!isDeletedMessage && messageReactions.length > 0 ? (
                         <div className="absolute bottom-[5px] right-[-3px] z-[60] flex translate-y-1/2 items-center gap-1">
