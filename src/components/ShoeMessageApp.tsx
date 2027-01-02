@@ -524,7 +524,7 @@ function formatBytes(bytes: number) {
   return `${(bytes / (1024 * 1024 * 1024)).toFixed(2)} GB`;
 }
 
-function MessageAttachmentImage({ path, onDoubleTap, onExpire, isNsfw = false, isOwnMessage = false, createdAt, expiresAt }: { path: string; onDoubleTap: () => void; onExpire: () => Promise<void>; isNsfw?: boolean; isOwnMessage?: boolean; createdAt: string; expiresAt?: string | null }) {
+function MessageAttachmentImage({ path, onDoubleTap, onExpire, isNsfw = false, isOwnMessage = false, isPinned = false, createdAt, expiresAt }: { path: string; onDoubleTap: () => void; onExpire: () => Promise<void>; isNsfw?: boolean; isOwnMessage?: boolean; createdAt: string; expiresAt?: string | null }) {
   const [dialogOpen, setDialogOpen] = useState(false);
   const [now, setNow] = useState(() => Date.now());
   const parsedExpiry = expiresAt ? new Date(expiresAt).getTime() : Number.NaN;
@@ -708,7 +708,7 @@ function MessageAttachmentImage({ path, onDoubleTap, onExpire, isNsfw = false, i
         aria-label="Open image full screen or double-tap to heart"
         data-message-image-hitbox="true"
         onClick={handleImageTap}
-        className="relative z-0 block w-fit max-w-full touch-manipulation cursor-zoom-in overflow-visible rounded-lg p-0 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
+        className={`relative z-0 block w-fit max-w-full touch-manipulation cursor-zoom-in overflow-visible rounded-lg p-0 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring ${isPinned ? "ring-inset ring-2 ring-red-500" : ""}`}
       >
         <img
           src={imageUrl}
@@ -2882,7 +2882,7 @@ export function ShoeMessageApp() {
                     <div
                       style={{ width: "fit-content", maxWidth: "100%", touchAction: "pan-y", userSelect: "none", WebkitUserSelect: "none", WebkitTouchCallout: "none", transform: "translate3d(0, 0, 0)", transition: "transform 160ms cubic-bezier(.2,.8,.2,1)", ...(isOwnMessage && isImageOnlyMessage ? { display: "flex", justifyContent: "flex-end", marginLeft: "auto", marginRight: 0 } : {}) }}
                       data-message-action-target={openDeletePanelMessageId === message.id ? "true" : undefined}
-                      className={`relative z-10 touch-pan-y select-none shadow-none transition-shadow duration-200 ease-out [&_*]:select-none [&_*]:[-webkit-touch-callout:none] ${quotedMessage ? "-mt-3 opacity-90" : ""} ${spotlightMessageId === message.id ? "shadow-[0_5px_14px_rgba(0,0,0,0.62)]" : ""} ${isPinned ? "after:pointer-events-none after:absolute after:inset-0 after:rounded-[inherit] after:border-2 after:border-red-500 after:content-['']" : ""} ${isImageOnlyMessage ? (isOwnMessage ? "ml-auto w-fit max-w-full rounded-none bg-transparent p-0 text-white" : "mr-auto w-fit max-w-full rounded-none bg-transparent p-0 text-white") : isEmojiOnlyMessage ? "w-fit max-w-full rounded-none bg-transparent p-0 text-inherit" : ((isDocumentAttachmentMessage && isOwnMessage) || isExpiredDocumentAttachmentMessage) ? `${isOwnMessage ? "ml-auto" : "mr-auto"} w-fit max-w-full rounded-none bg-transparent p-0 text-slate-800` : `rounded-3xl px-3 py-2.5 ${isOwnMessage ? `${bubbleTailClass} bg-blue-600 text-white` : `${continuesSequence ? continuesIntoNext ? "rounded-tl-md rounded-bl-md" : "rounded-tl-md" : "rounded-bl-md"} bg-slate-100 text-slate-800 dark:bg-slate-200 dark:text-slate-900`}`}`}
+                      className={`relative z-10 touch-pan-y select-none shadow-none transition-shadow duration-200 ease-out [&_*]:select-none [&_*]:[-webkit-touch-callout:none] ${quotedMessage ? "-mt-3 opacity-90" : ""} ${spotlightMessageId === message.id ? "shadow-[0_5px_14px_rgba(0,0,0,0.62)]" : ""} ${isPinned && !isImageOnlyMessage ? "after:pointer-events-none after:absolute after:inset-0 after:rounded-[inherit] after:border-2 after:border-red-500 after:content-none" : ""} ${isImageOnlyMessage ? (isOwnMessage ? "ml-auto w-fit max-w-full rounded-none bg-transparent p-0 text-white" : "mr-auto w-fit max-w-full rounded-none bg-transparent p-0 text-white") : isEmojiOnlyMessage ? "w-fit max-w-full rounded-none bg-transparent p-0 text-inherit" : ((isDocumentAttachmentMessage && isOwnMessage) || isExpiredDocumentAttachmentMessage) ? `${isOwnMessage ? "ml-auto" : "mr-auto"} w-fit max-w-full rounded-none bg-transparent p-0 text-slate-800` : `rounded-3xl px-3 py-2.5 ${isOwnMessage ? `${bubbleTailClass} bg-blue-600 text-white` : `${continuesSequence ? continuesIntoNext ? "rounded-tl-md rounded-bl-md" : "rounded-tl-md" : "rounded-bl-md"} bg-slate-100 text-slate-800 dark:bg-slate-200 dark:text-slate-900`}`}`}
                       onPointerDown={(event) => { if (isDeletedMessage) return; if (isImageOnlyMessage && !(event.target instanceof Element && event.target.closest("[data-message-image-hitbox]"))) return; startReplySwipe(message.id, isOwnMessage, event); startMessageLongPress(message.id, isOwnMessage, event); }}
                       onPointerMove={(event) => { if (!isDeletedMessage) moveReplySwipe(message.id, isOwnMessage, event); }}
                       onPointerUp={(event) => { if (!isDeletedMessage) endReplySwipe(message.id, event); }}
@@ -2903,7 +2903,7 @@ export function ShoeMessageApp() {
                       {isDeletedMessage ? <p className={`py-1 text-sm italic ${isOwnMessage ? "text-blue-100" : "text-muted-foreground"}`}>Deleted a message</p> : message.attachment_path ? (
                         <>
                           {/\.(jpe?g|png|webp)$/i.test(message.attachment_path)
-                            ? <MessageAttachmentImage path={message.attachment_path} isNsfw={parsedReply.isNsfw} isOwnMessage={isOwnMessage} createdAt={message.created_at} expiresAt={message.attachment_expires_at} onExpire={() => queueExpiredImageDeletion(message)} onDoubleTap={() => void toggleMessageReaction(message.id, "heart")} />
+                            ? <MessageAttachmentImage path={message.attachment_path} isNsfw={parsedReply.isNsfw} isOwnMessage={isOwnMessage} isPinned={isPinned} createdAt={message.created_at} expiresAt={message.attachment_expires_at} onExpire={() => queueExpiredImageDeletion(message)} onDoubleTap={() => void toggleMessageReaction(message.id, "heart")} />
                             : <MessageAttachmentFile path={message.attachment_path} isOwnMessage={isOwnMessage} expiresAt={message.attachment_expires_at} />}
                           
                         </>
