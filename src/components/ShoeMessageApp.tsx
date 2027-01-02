@@ -289,12 +289,17 @@ function renderFluentEmojiText(value: string, emojiOnly = false): ReactNode {
     `(${FLUENT_EMOJI_ASSETS.map(({ emoji }) => emoji).sort((a, b) => b.length - a.length).join("|")})`,
     "gu",
   );
-  return value.split(emojiPattern).map((part, index) => {
-    const src = emojiByGlyph.get(part);
-    return src
-      ? <img key={index} src={optimizeEmojiImage(src)} alt={part} draggable={false} loading="lazy" className="mx-0.5 inline-block align-[-0.28em] object-contain" style={emojiOnly ? { width: "1.755em", height: "1.755em" } : { width: "1.35em", height: "1.35em" }} />
-      : <span key={index}>{part}</span>;
-  });
+  const renderLine = (line: string, lineIndex: number) => (
+    <span key={lineIndex} style={{ display: "block", width: "100%", minWidth: 0, textAlign: "left", direction: "ltr", unicodeBidi: "isolate" }}>
+      {line.split(emojiPattern).map((part, index) => {
+        const src = emojiByGlyph.get(part);
+        return src
+          ? <img key={index} src={optimizeEmojiImage(src)} alt={part} draggable={false} loading="lazy" className="mx-0.5 inline-block align-[-0.28em] object-contain" style={emojiOnly ? { width: "1.755em", height: "1.755em" } : { width: "1.35em", height: "1.35em" }} />
+          : part;
+      })}
+    </span>
+  );
+  return value.split("\\n").map((line, index) => renderLine(line.replace(/^[\\t ]+/, ""), index));
 }
 
 const PROFILE_IMAGES: Record<string, string> = {
