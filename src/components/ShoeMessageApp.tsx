@@ -2876,7 +2876,7 @@ export function ShoeMessageApp() {
                         </div>
                       ) : null}
                       {!isDeletedMessage && !isImageOnlyMessage && !(isOwnMessage && isDocumentAttachmentMessage) && !isExpiredDocumentAttachmentMessage ? (
-                        <p className={`whitespace-pre-wrap break-words text-left ${isEmojiOnlyMessage ? "text-[130%]" : "text-sm"}`}>{renderFluentEmojiText(displayedText, isEmojiOnlyMessage)}</p>
+                        <p style={{ display: "block", width: "100%", textAlign: "left", direction: "ltr" }} className={`whitespace-pre-wrap break-words text-left ${isEmojiOnlyMessage ? "text-[130%]" : "text-sm"}`}>{renderFluentEmojiText(displayedText.replace(/^[\t ]+/gm, ""), isEmojiOnlyMessage)}</p>
                       ) : null}
                       {!isDeletedMessage && messageReactions.length > 0 ? (
                         <div className="absolute bottom-[5px] right-[-3px] z-[60] flex translate-y-1/2 items-center gap-1">
