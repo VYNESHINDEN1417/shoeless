@@ -989,6 +989,35 @@ function ConversationGalleryThumbnail({ path }: { path: string }) {
 
 export function ShoeMessageApp() {
   const [screen, setScreen] = useState<Screen>("login");
+  const conversationViewportRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    if (screen !== "conversation") return;
+    const root = conversationViewportRef.current;
+    if (!root) return;
+    const viewport = window.visualViewport;
+    const syncVisualViewport = () => {
+      root.style.position = "fixed";
+      root.style.top = `${viewport?.offsetTop ?? 0}px`;
+      root.style.left = `${viewport?.offsetLeft ?? 0}px`;
+      root.style.width = `${viewport?.width ?? window.innerWidth}px`;
+      root.style.height = `${viewport?.height ?? window.innerHeight}px`;
+    };
+    syncVisualViewport();
+    viewport?.addEventListener("resize", syncVisualViewport);
+    viewport?.addEventListener("scroll", syncVisualViewport);
+    window.addEventListener("resize", syncVisualViewport);
+    return () => {
+      viewport?.removeEventListener("resize", syncVisualViewport);
+      viewport?.removeEventListener("scroll", syncVisualViewport);
+      window.removeEventListener("resize", syncVisualViewport);
+      root.style.position = "";
+      root.style.top = "";
+      root.style.left = "";
+      root.style.width = "";
+      root.style.height = "";
+    };
+  }, [screen]);
 
   useEffect(() => {
     if (screen !== "catalogue" && screen !== "login") return;
@@ -2542,7 +2571,7 @@ export function ShoeMessageApp() {
 
   return (
     <div
-      className="relative flex h-dvh flex-col bg-cover bg-center bg-no-repeat text-foreground"
+      ref={conversationViewportRef} className="relative flex h-dvh w-full min-w-0 flex-col overflow-x-hidden bg-cover bg-center bg-no-repeat text-foreground"
       style={{ backgroundImage: "url(/80956773dc9a4189484608b8011aec7a.jpg)" }}
     >
       <div aria-hidden="true" className="pointer-events-none absolute inset-0 bg-background/55 backdrop-blur-[1px]" />
@@ -2564,7 +2593,7 @@ export function ShoeMessageApp() {
             : "none",
         }}
       />
-      <div className="relative mx-auto flex h-full min-h-0 w-full max-w-3xl flex-col px-4 sm:px-7">
+      <div className="relative mx-auto flex h-full min-h-0 w-full min-w-0 max-w-3xl flex-col overflow-x-hidden px-4 sm:px-7">
         <header className="relative z-10 flex h-12 shrink-0 items-center justify-between border-b-0">
           <Button
             type="button"
@@ -2603,7 +2632,7 @@ export function ShoeMessageApp() {
           <div className="absolute left-1/2 top-px h-3 w-screen -translate-x-1/2 bg-gradient-to-b from-black/25 via-black/10 to-transparent" />
         </div>
 
-        <main className="relative flex min-h-0 flex-1 flex-col pt-0">
+        <main className="relative flex min-h-0 min-w-0 flex-1 flex-col overflow-x-hidden pt-0">
           {(visibleMessages.length > 0 || loadingMessages || conversationError) ? (
           <div
             ref={messagesRef}
@@ -2792,7 +2821,7 @@ export function ShoeMessageApp() {
           ) : null}
 
           <form
-            className="space-y-1 py-1"
+            className="w-full min-w-0 shrink-0 space-y-1 px-0 pb-[max(0.25rem,env(safe-area-inset-bottom))] pt-1"
             onSubmit={(event) => void handleReplySubmit(event)}
             onPaste={handleComposerPaste}
             onDragOver={(event) => event.preventDefault()}
@@ -2872,7 +2901,7 @@ export function ShoeMessageApp() {
               <button type="button" aria-label="Open gallery" disabled={isSending || !senderId} onClick={() => imageInputRef.current?.click()} className="grid size-8 shrink-0 place-items-center text-[#a9bbff]"><ImageIcon className="size-5" /></button>
               <button type="button" aria-label={isRecording ? "Stop recording" : "Record audio"} disabled={isSending || !senderId} onClick={() => isRecording ? stopAudioRecording() : void startAudioRecording()} className="grid size-8 shrink-0 place-items-center text-[#a9bbff]">{isRecording ? <Square className="size-4 fill-current" /> : <Mic className="size-5" />}</button>
               <div className="relative flex h-10 min-w-0 flex-1 items-center rounded-full bg-black px-3">
-                <span aria-hidden="true" className="pointer-events-none absolute inset-x-3 top-1/2 -translate-y-1/2 overflow-hidden whitespace-pre text-[13px] text-white">{reply ? renderFluentEmojiText(reply) : null}</span><Input aria-label={editingMessageId ? "Edit message" : "Write a message"} name="message" value={reply} onChange={(event) => setReply(event.target.value)} placeholder={editingMessageId ? "Edit message…" : isRecording ? "Recording audio…" : "Message"} autoComplete="off" maxLength={2000} className="relative z-10 h-9 min-w-0 border-0 bg-transparent px-0 text-[13px] text-transparent caret-white shadow-none placeholder:text-white/65 focus-visible:ring-0" />
+                <span aria-hidden="true" className="pointer-events-none absolute left-0 right-9 top-1/2 -translate-y-1/2 overflow-hidden whitespace-pre text-[13px] leading-normal text-white">{reply ? renderFluentEmojiText(reply) : null}</span><Input aria-label={editingMessageId ? "Edit message" : "Write a message"} name="message" value={reply} onChange={(event) => setReply(event.target.value)} placeholder={editingMessageId ? "Edit message…" : isRecording ? "Recording audio…" : "Message"} autoComplete="off" maxLength={2000} className="relative z-10 h-9 min-w-0 border-0 bg-transparent px-0 text-[13px] text-transparent caret-white shadow-none placeholder:text-white/65 focus-visible:ring-0" />
                 <button type="button" aria-label={editingMessageId ? "Cancel edit" : "Open emoji list"} onClick={() => editingMessageId ? (setEditingMessageId(null), setReply("")) : setEmojiPickerOpen((open) => !open)} className="ml-1 grid size-7 shrink-0 place-items-center text-[#a9bbff]">{editingMessageId ? <X className="size-5" /> : <Smile className="size-5" />}</button>
                 {emojiPickerOpen && !editingMessageId ? <div ref={emojiPickerRef} role="dialog" aria-label="Emoji picker" className="absolute bottom-full right-0 z-50 mb-3 grid max-h-64 w-64 grid-cols-8 gap-1 overflow-y-auto rounded-xl border border-border bg-background p-2 shadow-xl">{FLUENT_EMOJI_ASSETS.map(({ emoji, src }) => <button key={emoji} type="button" aria-label={`Insert ${emoji}`} title={emoji} onClick={() => insertEmoji(emoji)} className="grid size-8 place-items-center rounded hover:bg-accent"><img src={src} alt="" aria-hidden="true" draggable={false} className="size-7 object-contain" loading="lazy" /></button>)}</div> : null}
               </div>
