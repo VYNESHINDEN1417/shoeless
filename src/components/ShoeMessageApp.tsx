@@ -947,6 +947,7 @@ function MessageAttachmentFile({ path, isOwnMessage = false, expiresAt }: { path
 }
 
 function MessageDeletePanel({ position, isOwnMessage, showShareAction, canShareImage, shareDisabledReason, onReact, onCopy, onEdit, onShare, onDelete, onClose }: { position: { left?: number; right?: number; top: number }; isOwnMessage: boolean; showShareAction: boolean; canShareImage: boolean; shareDisabledReason?: string; onReact: (reaction: "heart" | "laugh" | "like") => void; onCopy: () => void; onEdit: () => void; onShare: (expiresInMinutes: number, downloadLimit: number) => Promise<void>; onDelete: () => Promise<void>; onClose: () => void }) {
+  const laughEmojiAsset = FLUENT_EMOJI_ASSETS.find(({ emoji }) => emoji === "😂");
   const [deleting, setDeleting] = useState(false);
   const [deleteError, setDeleteError] = useState("");
   const [sharing, setSharing] = useState(false);
@@ -960,7 +961,7 @@ function MessageDeletePanel({ position, isOwnMessage, showShareAction, canShareI
     <>
       <div role="toolbar" aria-label="Message actions" onPointerDown={(event) => event.stopPropagation()} onClick={(event) => event.stopPropagation()} style={{ position: "fixed", ...(position.left !== undefined ? { left: position.left } : { right: position.right }), top: position.top, maxWidth: "calc(100vw - 16px)" }} className="z-[100] flex w-max flex-nowrap items-center gap-1 rounded-full border border-border/80 bg-background/95 p-1.5 shadow-[0_5px_16px_rgba(0,0,0,0.24)] backdrop-blur-md">
         <button type="button" aria-label="Heart reaction" title="Heart" className={`${iconButton} text-rose-500 hover:bg-rose-500/10`} onClick={(event) => { event.preventDefault(); event.stopPropagation(); onReact("heart"); onClose(); }}><Heart className="size-[19px]" fill="currentColor" /></button>
-        <button type="button" aria-label="Laugh reaction" title="Laugh" className={`${iconButton} text-amber-500 hover:bg-amber-500/10`} onClick={(event) => { event.preventDefault(); event.stopPropagation(); onReact("laugh"); onClose(); }}><span className="text-[19px] leading-none">😂</span></button>
+        <button type="button" aria-label="Laugh reaction" title="Laugh" className={`${iconButton} text-amber-500 hover:bg-amber-500/10`} onClick={(event) => { event.preventDefault(); event.stopPropagation(); onReact("laugh"); onClose(); }}><img src={laughEmojiAsset ? optimizeEmojiImage(laughEmojiAsset.src) : ""} alt="😂" draggable={false} className="object-contain" style={{ width: "24.7px", height: "24.7px" }} /></button>
         <button type="button" aria-label="Like reaction" title="Like" className={`${iconButton} text-blue-500 hover:bg-blue-500/10`} onClick={(event) => { event.preventDefault(); event.stopPropagation(); onReact("like"); onClose(); }}><ThumbsUp className="size-[19px]" fill="currentColor" /> </button>
         <span aria-hidden="true" className="mx-0.5 h-6 w-px bg-border" />
         <button type="button" aria-label="Copy message" title="Copy" className={`${iconButton} text-foreground hover:bg-accent`} onClick={(event) => { event.preventDefault(); event.stopPropagation(); onCopy(); onClose(); }}><Copy className="size-[18px]" /></button>
