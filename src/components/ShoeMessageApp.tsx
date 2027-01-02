@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type ClipboardEvent, type DragEvent, type FormEvent } from "react";
+import { useEffect, useMemo, useRef, useState, type ClipboardEvent, type DragEvent, type FormEvent, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { ArrowLeft, BookOpen, Check, Copy, Download, FileArchive, FileText, Footprints, Heart, Settings as Gear, LoaderCircle, Paperclip, Send, Trash2, X, Plus, Camera, Image as ImageIcon, Mic, Smile, ThumbsUp, Square, Pencil, RefreshCw, Share2, Search } from "lucide-react";
 
@@ -148,6 +148,20 @@ const FLUENT_EMOJI_ASSETS: { emoji: string; src: string }[] = [
     "src": "https://cdn.jsdelivr.net/gh/microsoft/fluentui-emoji@main/assets/Eyes/3D/eyes_3d.png"
   }
 ];
+
+function renderFluentEmojiText(value: string): ReactNode {
+  const emojiByGlyph = new Map(FLUENT_EMOJI_ASSETS.map((asset) => [asset.emoji, asset.src]));
+  const emojiPattern = new RegExp(
+    FLUENT_EMOJI_ASSETS.map(({ emoji }) => emoji.replace(/[.*+?^${}()|[\]\\]/g, "\\const PROFILE_IMAGES: Record<string, string> = {")).sort((a, b) => b.length - a.length).join("|"),
+    "gu",
+  );
+  return value.split(emojiPattern).map((part, index) => {
+    const src = emojiByGlyph.get(part);
+    return src
+      ? <img key={index} src={src} alt={part} draggable={false} loading="lazy" className="mx-0.5 inline-block size-[1.35em] align-[-0.28em] object-contain" />
+      : <span key={index}>{part}</span>;
+  });
+}
 
 const PROFILE_IMAGES: Record<string, string> = {
   "222222": "https://raw.githubusercontent.com/VYNESHINDEN1417/shoeless/main/dadi.png",
@@ -2691,7 +2705,7 @@ export function ShoeMessageApp() {
                         </div>
                       ) : null}
                       {!isDeletedMessage && !isImageOnlyMessage && !(isOwnMessage && isDocumentAttachmentMessage) && !isExpiredDocumentAttachmentMessage ? (
-                        <p className="whitespace-pre-wrap break-words text-sm">{displayedText}</p>
+                        <p className="whitespace-pre-wrap break-words text-sm">{renderFluentEmojiText(displayedText)}</p>
                       ) : null}
                       {!isDeletedMessage && messageReactions.length > 0 ? (
                         <div className="absolute bottom-[5px] right-[-3px] z-[60] flex translate-y-1/2 items-center gap-1">
