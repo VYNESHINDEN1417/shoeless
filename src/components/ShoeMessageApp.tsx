@@ -524,7 +524,7 @@ function formatBytes(bytes: number) {
   return `${(bytes / (1024 * 1024 * 1024)).toFixed(2)} GB`;
 }
 
-function MessageAttachmentImage({ path, onDoubleTap, onExpire, isNsfw = false, isOwnMessage = false, isPinned = false, createdAt, expiresAt }: { path: string; onDoubleTap: () => void; onExpire: () => Promise<void>; isNsfw?: boolean; isOwnMessage?: boolean; createdAt: string; expiresAt?: string | null }) {
+function MessageAttachmentImage({ path, onDoubleTap, onExpire, isNsfw = false, isOwnMessage = false, isPinned = false, createdAt, expiresAt }: { path: string; onDoubleTap: () => void; onExpire: () => Promise<void>; isNsfw?: boolean; isOwnMessage?: boolean; isPinned?: boolean; createdAt: string; expiresAt?: string | null }) {
   const [dialogOpen, setDialogOpen] = useState(false);
   const [now, setNow] = useState(() => Date.now());
   const parsedExpiry = expiresAt ? new Date(expiresAt).getTime() : Number.NaN;
@@ -708,18 +708,21 @@ function MessageAttachmentImage({ path, onDoubleTap, onExpire, isNsfw = false, i
         aria-label="Open image full screen or double-tap to heart"
         data-message-image-hitbox="true"
         onClick={handleImageTap}
-        className={`relative z-0 block w-fit max-w-full touch-manipulation cursor-zoom-in overflow-visible rounded-lg p-0 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring ${isPinned ? "ring-inset ring-2 ring-red-500" : ""}`}
+        className="relative z-0 inline-block w-fit max-w-full touch-manipulation cursor-zoom-in rounded-lg border-0 bg-transparent p-0 align-top focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
       >
-        <img
-          src={imageUrl}
-          alt="Attached image"
-          loading="lazy"
-          draggable={false}
-          style={{ width: "auto", height: "auto", boxShadow: "0 10px 28px rgba(15, 23, 42, 0.38)", filter: `${isNsfw && !revealed ? "blur(16px) " : ""}${isOwnMessage && (!isNsfw || revealed) ? "drop-shadow(0 0 1px #000)" : ""}` }}
-          className="block h-auto w-auto max-h-72 max-w-full select-none rounded-lg object-contain transition-[filter] duration-300"
-        />
-        {isNsfw && !revealed ? <span className="pointer-events-none absolute inset-0 grid place-items-center bg-black/25 text-xs font-semibold tracking-wider text-white">{revealTapCount > 0 ? `18+ · TAP ${revealTapCount}/3` : "18+ · TAP 3 TIMES TO REVEAL"}</span> : null}
-        {isNsfw ? <span className="pointer-events-none absolute bottom-2 left-1/2 -translate-x-1/2 rounded-full bg-black/80 px-2.5 py-1 text-[10px] font-semibold tabular-nums tracking-wide text-white shadow">{nsfwRemainingMs <= 0 ? "EXPIRED" : `EXPIRES IN ${nsfwCountdown}`}</span> : null}
+        <span className="relative inline-block max-w-full overflow-hidden rounded-lg align-top">
+          <img
+            src={imageUrl}
+            alt="Attached image"
+            loading="lazy"
+            draggable={false}
+            style={{ width: "auto", height: "auto", boxShadow: "0 10px 28px rgba(15, 23, 42, 0.38)", filter: `${isNsfw && !revealed ? "blur(16px) " : ""}${isOwnMessage && (!isNsfw || revealed) ? "drop-shadow(0 0 1px #000)" : ""}` }}
+            className="block h-auto w-auto max-h-72 max-w-full select-none rounded-lg object-contain transition-[filter] duration-300"
+          />
+          {isNsfw && !revealed ? <span className="pointer-events-none absolute inset-0 grid place-items-center bg-black/25 text-xs font-semibold tracking-wider text-white">{revealTapCount > 0 ? `18+ · TAP ${revealTapCount}/3` : "18+ · TAP 3 TIMES TO REVEAL"}</span> : null}
+          {isNsfw ? <span className="pointer-events-none absolute bottom-2 left-1/2 -translate-x-1/2 rounded-full bg-black/80 px-2.5 py-1 text-[10px] font-semibold tabular-nums tracking-wide text-white shadow">{nsfwRemainingMs <= 0 ? "EXPIRED" : `EXPIRES IN ${nsfwCountdown}`}</span> : null}
+          {isPinned ? <span aria-hidden="true" className="pointer-events-none absolute inset-0 rounded-lg border-2 border-red-500" /> : null}
+        </span>
       </button>
       <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
         <DialogContent className="!fixed !inset-0 !left-0 !top-0 !z-[100] !h-[100dvh] !w-screen !max-w-none !translate-x-0 !translate-y-0 !rounded-none !border-0 !bg-black !p-0 text-white [&>button]:hidden">
