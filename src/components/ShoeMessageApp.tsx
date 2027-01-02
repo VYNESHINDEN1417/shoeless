@@ -152,7 +152,7 @@ const FLUENT_EMOJI_ASSETS: { emoji: string; src: string }[] = [
 function renderFluentEmojiText(value: string): ReactNode {
   const emojiByGlyph = new Map(FLUENT_EMOJI_ASSETS.map((asset) => [asset.emoji, asset.src]));
   const emojiPattern = new RegExp(
-    FLUENT_EMOJI_ASSETS.map(({ emoji }) => emoji.replace(/[.*+?^${}()|[\]\\]/g, "\\const PROFILE_IMAGES: Record<string, string> = {")).sort((a, b) => b.length - a.length).join("|"),
+    FLUENT_EMOJI_ASSETS.map(({ emoji }) => emoji).sort((a, b) => b.length - a.length).join("|"),
     "gu",
   );
   return value.split(emojiPattern).map((part, index) => {
