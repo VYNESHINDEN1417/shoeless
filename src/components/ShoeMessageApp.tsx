@@ -180,7 +180,7 @@ const FLUENT_EMOJI_ASSETS: { emoji: string; src: string }[] = [
   { emoji: "☀️", src: "https://cdn.jsdelivr.net/gh/microsoft/fluentui-emoji@main/assets/Sun/3D/sun_3d.png" },
   { emoji: "🍕", src: "https://cdn.jsdelivr.net/gh/microsoft/fluentui-emoji@main/assets/Pizza/3D/pizza_3d.png" },
   { emoji: "🍓", src: "https://cdn.jsdelivr.net/gh/microsoft/fluentui-emoji@main/assets/Strawberry/3D/strawberry_3d.png" },
-  { emoji: "🐱", src: "https://cdn.jsdelivr.net/gh/microsoft/fluentui-emoji@main/assets/Cat face/3D/cat_face_3d.png" },,
+  { emoji: "🐱", src: "https://cdn.jsdelivr.net/gh/microsoft/fluentui-emoji@main/assets/Cat face/3D/cat_face_3d.png" },
   { emoji: "😁", src: "https://cdn.jsdelivr.net/gh/microsoft/fluentui-emoji@main/assets/Beaming face with smiling eyes/3D/beaming_face_with_smiling_eyes_3d.png" },
   { emoji: "😄", src: "https://cdn.jsdelivr.net/gh/microsoft/fluentui-emoji@main/assets/Grinning face with smiling eyes/3D/grinning_face_with_smiling_eyes_3d.png" },
   { emoji: "😏", src: "https://cdn.jsdelivr.net/gh/microsoft/fluentui-emoji@main/assets/Smirking face/3D/smirking_face_3d.png" },
