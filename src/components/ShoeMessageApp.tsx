@@ -399,20 +399,20 @@ function isImageShareDownloadEvent(message: ShoeMessageRow) {
 
 function parseReactionEvent(message: ShoeMessageRow) {
   if (message.shoe_id !== null || message.attachment_path !== null) return null;
-  const match = message.content.match(/^__SHOESHOE_REACTION__:(heart|unheart|laugh|unlaugh|like|unlike):([0-9a-f-]{36})$/i);
+  const match = message.content.match(/^__SHOESHOE_REACTION__:(heart|unheart|laugh|unlaugh|like|unlike|love|unlove|yum|unyum):([0-9a-f-]{36})$/i);
   if (!match) return null;
-  return { action: match[1] as "heart" | "unheart" | "laugh" | "unlaugh" | "like" | "unlike", messageId: match[2]! };
+  return { action: match[1] as "heart" | "unheart" | "laugh" | "unlaugh" | "like" | "unlike" | "love" | "unlove" | "yum" | "unyum", messageId: match[2]! };
 }
 
 function getActiveReactions(messages: ShoeMessageRow[]) {
   // Sender IDs are device-local, so key by the participant's account identity.
   // Each participant can hold exactly one reaction per message, independently.
-  type ActiveReaction = { message_id: string; sender_id: string; reaction: "heart" | "laugh" | "like"; order: number };
+  type ActiveReaction = { message_id: string; sender_id: string; reaction: "heart" | "laugh" | "like" | "love" | "yum"; order: number };
   const active = new Map<string, ActiveReaction>();
   sortMessages(messages).forEach((message, order) => {
     const event = parseReactionEvent(message);
     if (!event) return;
-    const reaction = event.action.replace(/^un/, "") as "heart" | "laugh" | "like";
+    const reaction = event.action.replace(/^un/, "") as "heart" | "laugh" | "like" | "love" | "yum";
     const accountId = getMessageAccountId(message.sender_id);
     const key = `${event.messageId}:${accountId}`;
     if (event.action.startsWith("un")) {
@@ -946,8 +946,12 @@ function MessageAttachmentFile({ path, isOwnMessage = false, expiresAt }: { path
   );
 }
 
-function MessageDeletePanel({ position, isOwnMessage, showShareAction, canShareImage, shareDisabledReason, onReact, onCopy, onEdit, onShare, onDelete, onClose }: { position: { left?: number; right?: number; top: number }; isOwnMessage: boolean; showShareAction: boolean; canShareImage: boolean; shareDisabledReason?: string; onReact: (reaction: "heart" | "laugh" | "like") => void; onCopy: () => void; onEdit: () => void; onShare: (expiresInMinutes: number, downloadLimit: number) => Promise<void>; onDelete: () => Promise<void>; onClose: () => void }) {
-  const laughEmojiAsset = FLUENT_EMOJI_ASSETS.find(({ emoji }) => emoji === "😂");
+function MessageDeletePanel({ position, isOwnMessage, showShareAction, canShareImage, shareDisabledReason, onReact, onCopy, onEdit, onShare, onDelete, onClose }: { position: { left?: number; right?: number; top: number }; isOwnMessage: boolean; showShareAction: boolean; canShareImage: boolean; shareDisabledReason?: string; onReact: (reaction: "heart" | "laugh" | "like" | "love" | "yum") => void; onCopy: () => void; onEdit: () => void; onShare: (expiresInMinutes: number, downloadLimit: number) => Promise<void>; onDelete: () => Promise<void>; onClose: () => void }) {
+  const reactionEmojiAssets = {
+    laugh: FLUENT_EMOJI_ASSETS.find(({ emoji }) => emoji === "😂"),
+    love: FLUENT_EMOJI_ASSETS.find(({ emoji }) => emoji === "😍"),
+    yum: FLUENT_EMOJI_ASSETS.find(({ emoji }) => emoji === "😋"),
+  };
   const [deleting, setDeleting] = useState(false);
   const [deleteError, setDeleteError] = useState("");
   const [sharing, setSharing] = useState(false);
@@ -956,13 +960,15 @@ function MessageDeletePanel({ position, isOwnMessage, showShareAction, canShareI
   const [shareOpen, setShareOpen] = useState(false);
   const [expiresInMinutes, setExpiresInMinutes] = useState(30);
   const [downloadLimit, setDownloadLimit] = useState(1);
-  const iconButton = "grid size-9 place-items-center rounded-full transition-colors disabled:pointer-events-none disabled:opacity-35";
+  const iconButton = "grid size-8 place-items-center rounded-full transition-colors disabled:pointer-events-none disabled:opacity-35";
   return (
     <>
       <div role="toolbar" aria-label="Message actions" onPointerDown={(event) => event.stopPropagation()} onClick={(event) => event.stopPropagation()} style={{ position: "fixed", ...(position.left !== undefined ? { left: position.left } : { right: position.right }), top: position.top, maxWidth: "calc(100vw - 16px)" }} className="z-[100] flex w-max flex-nowrap items-center gap-1 rounded-full border border-border/80 bg-background/95 p-1.5 shadow-[0_5px_16px_rgba(0,0,0,0.24)] backdrop-blur-md">
         <button type="button" aria-label="Heart reaction" title="Heart" className={`${iconButton} text-rose-500 hover:bg-rose-500/10`} onClick={(event) => { event.preventDefault(); event.stopPropagation(); onReact("heart"); onClose(); }}><Heart className="size-[19px]" fill="currentColor" /></button>
-        <button type="button" aria-label="Laugh reaction" title="Laugh" className={`${iconButton} text-amber-500 hover:bg-amber-500/10`} onClick={(event) => { event.preventDefault(); event.stopPropagation(); onReact("laugh"); onClose(); }}><img src={laughEmojiAsset ? optimizeEmojiImage(laughEmojiAsset.src) : ""} alt="😂" draggable={false} className="object-contain" style={{ width: "24.7px", height: "24.7px" }} /></button>
-        <button type="button" aria-label="Like reaction" title="Like" className={`${iconButton} text-blue-500 hover:bg-blue-500/10`} onClick={(event) => { event.preventDefault(); event.stopPropagation(); onReact("like"); onClose(); }}><ThumbsUp className="size-[19px]" fill="currentColor" /> </button>
+        <button type="button" aria-label="Laugh reaction" title="Laugh" className={`${iconButton} text-amber-500 hover:bg-amber-500/10`} onClick={(event) => { event.preventDefault(); event.stopPropagation(); onReact("laugh"); onClose(); }}><img src={reactionEmojiAssets.laugh?.src ?? ""} alt="😂" draggable={false} className="size-6 object-contain" /></button>
+        <button type="button" aria-label="Love eyes reaction" title="😍" className={`${iconButton} hover:bg-rose-500/10`} onClick={(event) => { event.preventDefault(); event.stopPropagation(); onReact("love"); onClose(); }}><img src={reactionEmojiAssets.love?.src ?? ""} alt="😍" draggable={false} className="size-6 object-contain" /></button>
+        <button type="button" aria-label="Yum reaction" title="😋" className={`${iconButton} hover:bg-amber-500/10`} onClick={(event) => { event.preventDefault(); event.stopPropagation(); onReact("yum"); onClose(); }}><img src={reactionEmojiAssets.yum?.src ?? ""} alt="😋" draggable={false} className="size-6 object-contain" /></button>
+        <button type="button" aria-label="Like reaction" title="Like" className={`${iconButton} text-blue-500 hover:bg-blue-500/10`} onClick={(event) => { event.preventDefault(); event.stopPropagation(); onReact("like"); onClose(); }}><ThumbsUp className="size-[18px]" fill="currentColor" /></button>
         <span aria-hidden="true" className="mx-0.5 h-6 w-px bg-border" />
         <button type="button" aria-label="Copy message" title="Copy" className={`${iconButton} text-foreground hover:bg-accent`} onClick={(event) => { event.preventDefault(); event.stopPropagation(); onCopy(); onClose(); }}><Copy className="size-[18px]" /></button>
         <button type="button" aria-label="Edit message" title="Edit" disabled={!isOwnMessage || deleting || sharing} className={`${iconButton} text-foreground hover:bg-accent`} onClick={(event) => { event.preventDefault(); event.stopPropagation(); onEdit(); }}><Pencil className="size-[18px]" /></button>
@@ -1770,7 +1776,7 @@ export function ShoeMessageApp() {
     setIsRetryingExpiryDeletions(false);
   }
 
-  async function toggleMessageReaction(messageId: string, reactionType: "heart" | "laugh" | "like") {
+  async function toggleMessageReaction(messageId: string, reactionType: "heart" | "laugh" | "like" | "love" | "yum") {
     // Lock per message so rapid taps cannot create competing reaction events.
     const lockKey = messageId;
     if (!senderId || reactionLocksRef.current.has(lockKey)) return;
@@ -2878,8 +2884,10 @@ export function ShoeMessageApp() {
                             const matching = messageReactions.filter((reaction) => reaction.reaction === reactionType);
                             if (matching.length === 0) return null;
                             const own = matching.some((reaction) => reaction.sender_id === activeAccount);
-                            const icon = reactionType === "heart" ? <Heart aria-hidden="true" className="size-2.5" fill={own ? "currentColor" : "none"} /> : reactionType === "laugh" ? <span className="text-[11px] leading-none">😂</span> : <ThumbsUp aria-hidden="true" className="size-2.5" fill={own ? "currentColor" : "none"} />;
-                            const tone = reactionType === "heart" ? "text-rose-600 border-rose-300 bg-rose-50 dark:border-rose-900 dark:bg-rose-950/80 dark:text-rose-300" : reactionType === "laugh" ? "text-amber-600 border-amber-300 bg-amber-50 dark:border-amber-900 dark:bg-amber-950/80 dark:text-amber-300" : "text-blue-600 border-blue-300 bg-blue-50 dark:border-blue-900 dark:bg-blue-950/80 dark:text-blue-300";
+                            const emojiReaction = reactionType === "laugh" ? "😂" : reactionType === "love" ? "😍" : reactionType === "yum" ? "😋" : null;
+                            const emojiAsset = emojiReaction ? FLUENT_EMOJI_ASSETS.find(({ emoji }) => emoji === emojiReaction) : null;
+                            const icon = reactionType === "heart" ? <Heart aria-hidden="true" className="size-2.5" fill={own ? "currentColor" : "none"} /> : reactionType === "like" ? <ThumbsUp aria-hidden="true" className="size-2.5" fill={own ? "currentColor" : "none"} /> : <img src={emojiAsset?.src ?? ""} alt={emojiReaction ?? ""} draggable={false} className="size-4 object-contain" />;
+                            const tone = reactionType === "heart" || reactionType === "love" ? "text-rose-600 border-rose-300 bg-rose-50 dark:border-rose-900 dark:bg-rose-950/80 dark:text-rose-300" : reactionType === "laugh" || reactionType === "yum" ? "text-amber-600 border-amber-300 bg-amber-50 dark:border-amber-900 dark:bg-amber-950/80 dark:text-amber-300" : "text-blue-600 border-blue-300 bg-blue-50 dark:border-blue-900 dark:bg-blue-950/80 dark:text-blue-300";
                             return <button key={reactionType} type="button" aria-label={`${own ? "Remove" : "Add"} ${reactionType} reaction`} onClick={(event) => { event.stopPropagation(); void toggleMessageReaction(message.id, reactionType); }} className={`inline-flex min-h-[20px] min-w-[20px] items-center justify-center rounded-full border px-1 shadow-sm transition-colors ${tone}`}>
                               <span className="relative inline-flex items-center justify-center">{icon}{matching.length > 1 && !(reactionType === "heart" && isMutualHeart) ? <span className="ml-0.5 text-[9px] font-semibold">{matching.length}</span> : null}{reactionType === "heart" && isMutualHeart ? <span aria-label="Both participants reacted" className="absolute -right-1.5 -top-1.5 border-0 bg-transparent p-0 shadow-none text-[8px] font-extrabold leading-none text-rose-600 dark:text-rose-300">2</span> : null}</span>
                             </button>;
