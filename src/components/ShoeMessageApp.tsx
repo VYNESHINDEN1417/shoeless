@@ -1615,7 +1615,7 @@ export function ShoeMessageApp() {
   const previousScreenRef = useRef<Screen | null>(null);
 
   useEffect(() => {
-    const lastVisibleMessage = [...messages].reverse().find((message) => !parseReactionEvent(message) && !isImageShareEvent(message) && !isImageShareDownloadEvent(message) && !message.content.startsWith(PUBLIC_UPLOAD_SESSION_PREFIX) && !message.content.startsWith(PUBLIC_UPLOAD_FILE_PREFIX));
+    const lastVisibleMessage = [...messages].reverse().find((message) => !parseReactionEvent(message) && !parsePinEvent(message) && !isImageShareEvent(message) && !isImageShareDownloadEvent(message) && !message.content.startsWith(PUBLIC_UPLOAD_SESSION_PREFIX) && !message.content.startsWith(PUBLIC_UPLOAD_FILE_PREFIX));
     const nextLastVisibleMessageId = lastVisibleMessage?.id ?? null;
     const enteringConversation = screen === "conversation" && previousScreenRef.current !== "conversation";
     if (
