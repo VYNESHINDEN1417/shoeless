@@ -17,6 +17,138 @@ import {
 import { advanceRevealClick, isAllowedUsername, SECOND_ACCESS_ID, SHOE_MESSAGES } from "@/lib/shoeshoe";
 
 const SHOE_IMAGE = "https://shoeless.vercel.app/20261208_105117.png?v=2";
+// Emoji artwork: Microsoft Fluent Emoji (MIT License), served from the upstream asset repository.
+const FLUENT_EMOJI_ASSETS: { emoji: string; src: string }[] = [
+  {
+    "emoji": "😀",
+    "src": "https://cdn.jsdelivr.net/gh/microsoft/fluentui-emoji@main/assets/Grinning face/3D/grinning_face_3d.png"
+  },
+  {
+    "emoji": "😂",
+    "src": "https://cdn.jsdelivr.net/gh/microsoft/fluentui-emoji@main/assets/Face with tears of joy/3D/face_with_tears_of_joy_3d.png"
+  },
+  {
+    "emoji": "🥹",
+    "src": "https://cdn.jsdelivr.net/gh/microsoft/fluentui-emoji@main/assets/Face holding back tears/3D/face_holding_back_tears_3d.png"
+  },
+  {
+    "emoji": "😍",
+    "src": "https://cdn.jsdelivr.net/gh/microsoft/fluentui-emoji@main/assets/Smiling face with heart-eyes/3D/smiling_face_with_heart-eyes_3d.png"
+  },
+  {
+    "emoji": "😘",
+    "src": "https://cdn.jsdelivr.net/gh/microsoft/fluentui-emoji@main/assets/Face blowing a kiss/3D/face_blowing_a_kiss_3d.png"
+  },
+  {
+    "emoji": "😊",
+    "src": "https://cdn.jsdelivr.net/gh/microsoft/fluentui-emoji@main/assets/Smiling face with smiling eyes/3D/smiling_face_with_smiling_eyes_3d.png"
+  },
+  {
+    "emoji": "😭",
+    "src": "https://cdn.jsdelivr.net/gh/microsoft/fluentui-emoji@main/assets/Loudly crying face/3D/loudly_crying_face_3d.png"
+  },
+  {
+    "emoji": "😎",
+    "src": "https://cdn.jsdelivr.net/gh/microsoft/fluentui-emoji@main/assets/Smiling face with sunglasses/3D/smiling_face_with_sunglasses_3d.png"
+  },
+  {
+    "emoji": "🤔",
+    "src": "https://cdn.jsdelivr.net/gh/microsoft/fluentui-emoji@main/assets/Thinking face/3D/thinking_face_3d.png"
+  },
+  {
+    "emoji": "🙄",
+    "src": "https://cdn.jsdelivr.net/gh/microsoft/fluentui-emoji@main/assets/Face with rolling eyes/3D/face_with_rolling_eyes_3d.png"
+  },
+  {
+    "emoji": "❤️",
+    "src": "https://cdn.jsdelivr.net/gh/microsoft/fluentui-emoji@main/assets/Red heart/3D/red_heart_3d.png"
+  },
+  {
+    "emoji": "💕",
+    "src": "https://cdn.jsdelivr.net/gh/microsoft/fluentui-emoji@main/assets/Two hearts/3D/two_hearts_3d.png"
+  },
+  {
+    "emoji": "🔥",
+    "src": "https://cdn.jsdelivr.net/gh/microsoft/fluentui-emoji@main/assets/Fire/3D/fire_3d.png"
+  },
+  {
+    "emoji": "👍",
+    "src": "https://cdn.jsdelivr.net/gh/microsoft/fluentui-emoji@main/assets/Thumbs up/Default/3D/thumbs_up_3d_default.png"
+  },
+  {
+    "emoji": "🙏",
+    "src": "https://cdn.jsdelivr.net/gh/microsoft/fluentui-emoji@main/assets/Folded hands/Default/3D/folded_hands_3d_default.png"
+  },
+  {
+    "emoji": "🎉",
+    "src": "https://cdn.jsdelivr.net/gh/microsoft/fluentui-emoji@main/assets/Party popper/3D/party_popper_3d.png"
+  },
+  {
+    "emoji": "👏",
+    "src": "https://cdn.jsdelivr.net/gh/microsoft/fluentui-emoji@main/assets/Clapping hands/Default/3D/clapping_hands_3d_default.png"
+  },
+  {
+    "emoji": "🥰",
+    "src": "https://cdn.jsdelivr.net/gh/microsoft/fluentui-emoji@main/assets/Smiling face with hearts/3D/smiling_face_with_hearts_3d.png"
+  },
+  {
+    "emoji": "😅",
+    "src": "https://cdn.jsdelivr.net/gh/microsoft/fluentui-emoji@main/assets/Grinning face with sweat/3D/grinning_face_with_sweat_3d.png"
+  },
+  {
+    "emoji": "💀",
+    "src": "https://cdn.jsdelivr.net/gh/microsoft/fluentui-emoji@main/assets/Skull/3D/skull_3d.png"
+  },
+  {
+    "emoji": "✨",
+    "src": "https://cdn.jsdelivr.net/gh/microsoft/fluentui-emoji@main/assets/Sparkles/3D/sparkles_3d.png"
+  },
+  {
+    "emoji": "💙",
+    "src": "https://cdn.jsdelivr.net/gh/microsoft/fluentui-emoji@main/assets/Blue heart/3D/blue_heart_3d.png"
+  },
+  {
+    "emoji": "🤍",
+    "src": "https://cdn.jsdelivr.net/gh/microsoft/fluentui-emoji@main/assets/White heart/3D/white_heart_3d.png"
+  },
+  {
+    "emoji": "🤣",
+    "src": "https://cdn.jsdelivr.net/gh/microsoft/fluentui-emoji@main/assets/Rolling on the floor laughing/3D/rolling_on_the_floor_laughing_3d.png"
+  },
+  {
+    "emoji": "😴",
+    "src": "https://cdn.jsdelivr.net/gh/microsoft/fluentui-emoji@main/assets/Sleeping face/3D/sleeping_face_3d.png"
+  },
+  {
+    "emoji": "🤝",
+    "src": "https://cdn.jsdelivr.net/gh/microsoft/fluentui-emoji@main/assets/Handshake/3D/handshake_3d.png"
+  },
+  {
+    "emoji": "🥳",
+    "src": "https://cdn.jsdelivr.net/gh/microsoft/fluentui-emoji@main/assets/Partying face/3D/partying_face_3d.png"
+  },
+  {
+    "emoji": "😢",
+    "src": "https://cdn.jsdelivr.net/gh/microsoft/fluentui-emoji@main/assets/Crying face/3D/crying_face_3d.png"
+  },
+  {
+    "emoji": "😡",
+    "src": "https://cdn.jsdelivr.net/gh/microsoft/fluentui-emoji@main/assets/Angry face/3D/angry_face_3d.png"
+  },
+  {
+    "emoji": "💯",
+    "src": "https://cdn.jsdelivr.net/gh/microsoft/fluentui-emoji@main/assets/Hundred points/3D/hundred_points_3d.png"
+  },
+  {
+    "emoji": "🫶",
+    "src": "https://cdn.jsdelivr.net/gh/microsoft/fluentui-emoji@main/assets/Heart hands/Default/3D/heart_hands_3d_default.png"
+  },
+  {
+    "emoji": "👀",
+    "src": "https://cdn.jsdelivr.net/gh/microsoft/fluentui-emoji@main/assets/Eyes/3D/eyes_3d.png"
+  }
+];
+
 const PROFILE_IMAGES: Record<string, string> = {
   "222222": "https://raw.githubusercontent.com/VYNESHINDEN1417/shoeless/main/dadi.png",
   "042521": "https://raw.githubusercontent.com/VYNESHINDEN1417/shoeless/main/mami.png",
@@ -2696,7 +2828,7 @@ export function ShoeMessageApp() {
               <div className="relative flex h-10 min-w-0 flex-1 items-center rounded-full bg-black px-3">
                 <Input aria-label={editingMessageId ? "Edit message" : "Write a message"} name="message" value={reply} onChange={(event) => setReply(event.target.value)} placeholder={editingMessageId ? "Edit message…" : isRecording ? "Recording audio…" : "Message"} autoComplete="off" maxLength={2000} className="h-9 min-w-0 border-0 bg-transparent px-0 text-[13px] text-white shadow-none placeholder:text-white/65 focus-visible:ring-0" />
                 <button type="button" aria-label={editingMessageId ? "Cancel edit" : "Open emoji list"} onClick={() => editingMessageId ? (setEditingMessageId(null), setReply("")) : setEmojiPickerOpen((open) => !open)} className="ml-1 grid size-7 shrink-0 place-items-center text-[#a9bbff]">{editingMessageId ? <X className="size-5" /> : <Smile className="size-5" />}</button>
-                {emojiPickerOpen && !editingMessageId ? <div ref={emojiPickerRef} role="dialog" aria-label="Emoji picker" className="absolute bottom-full right-0 z-50 mb-3 grid w-64 grid-cols-8 gap-1 rounded-xl border border-border bg-background p-2 shadow-xl">{["😀","😂","🥹","😍","😘","😊","😭","😎","🤔","🙄","❤️","💕","🔥","👍","🙏","🎉","👏","🥰","😅","💀","✨","💙","🤍","🤣","😴","🤝","🥳","😢","😡","💯","🫶","👀"].map((emoji) => <button key={emoji} type="button" onClick={() => insertEmoji(emoji)} className="grid size-7 place-items-center rounded hover:bg-accent">{emoji}</button>)}</div> : null}
+                {emojiPickerOpen && !editingMessageId ? <div ref={emojiPickerRef} role="dialog" aria-label="Emoji picker" className="absolute bottom-full right-0 z-50 mb-3 grid w-64 grid-cols-8 gap-1 rounded-xl border border-border bg-background p-2 shadow-xl">{FLUENT_EMOJI_ASSETS.map(({ emoji, src }) => <button key={emoji} type="button" aria-label={`Insert ${emoji}`} title={emoji} onClick={() => insertEmoji(emoji)} className="grid size-8 place-items-center rounded hover:bg-accent"><img src={src} alt="" aria-hidden="true" draggable={false} className="size-7 object-contain" loading="lazy" /></button>)}</div> : null}
               </div>
               {reply.trim() || selectedImage ? <button type="submit" aria-label="Send message" disabled={isSending || !senderId} className="grid size-8 shrink-0 place-items-center text-[#a9bbff]">{isSending ? <LoaderCircle className="size-5 animate-spin" /> : <Send className="size-5" />}</button> : <button type="button" aria-label="Send thumbs up" disabled={isSending || !senderId} onClick={() => void sendThumbsUp()} className="grid size-8 shrink-0 place-items-center text-[#a9bbff]"><ThumbsUp className="size-5 fill-current" /></button>}
             </div>
