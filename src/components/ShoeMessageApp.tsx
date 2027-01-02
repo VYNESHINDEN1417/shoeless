@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type ClipboardEvent, type DragEvent, type FormEvent, type ReactNode } from "react";
 import { createPortal } from "react-dom";
-import { ArrowLeft, BookOpen, Check, Copy, Download, FileArchive, FileText, Footprints, Heart, Settings as Gear, LoaderCircle, Paperclip, Send, Trash2, X, Plus, Camera, Image as ImageIcon, Mic, Smile, ThumbsUp, Square, Pencil, RefreshCw, Share2, Search } from "lucide-react";
+import { ArrowLeft, BookOpen, Check, Copy, Download, FileArchive, FileText, Footprints, Heart, Settings as Gear, LoaderCircle, Paperclip, Send, Trash2, X, Plus, Camera, Image as ImageIcon, Mic, Smile, ThumbsUp, Square, Pencil, RefreshCw, Share2, Search, Pin } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
@@ -60,6 +60,10 @@ const FLUENT_EMOJI_ASSETS: { emoji: string; src: string }[] = [
   {
     "emoji": "🙄",
     "src": "https://cdn.jsdelivr.net/gh/microsoft/fluentui-emoji@main/assets/Face with rolling eyes/3D/face_with_rolling_eyes_3d.png"
+  },
+  {
+    "emoji": "📌",
+    "src": "https://cdn.jsdelivr.net/gh/microsoft/fluentui-emoji@main/assets/Pushpin/3D/pushpin_3d.png"
   },
   {
     "emoji": "❤️",
@@ -358,6 +362,7 @@ function sortMessages(messages: ShoeMessageRow[]) {
 }
 
 const REACTION_EVENT_PREFIX = "__SHOESHOE_REACTION__:";
+const PIN_EVENT_PREFIX = "__SHOESHOE_PIN__:";
 const EDIT_EVENT_PREFIX = "__SHOESHOE_EDIT__:";
 const REPLY_EVENT_PREFIX = "__SHOESHOE_REPLY__:";
 const DELETE_EVENT_PREFIX = "__SHOESHOE_DELETE__:";
@@ -407,6 +412,23 @@ function parseReactionEvent(message: ShoeMessageRow) {
   const match = message.content.match(/^__SHOESHOE_REACTION__:(heart|unheart|laugh|unlaugh|like|unlike|love|unlove|yum|unyum):([0-9a-f-]{36})$/i);
   if (!match) return null;
   return { action: match[1] as "heart" | "unheart" | "laugh" | "unlaugh" | "like" | "unlike" | "love" | "unlove" | "yum" | "unyum", messageId: match[2]! };
+}
+
+function parsePinEvent(message: ShoeMessageRow) {
+  if (message.shoe_id !== null || message.attachment_path !== null) return null;
+  const match = message.content.match(/^__SHOESHOE_PIN__:(pin|unpin):([0-9a-f-]{36})$/i);
+  return match ? { action: match[1] as "pin" | "unpin", messageId: match[2]! } : null;
+}
+
+function getActivePinnedMessageIds(messages: ShoeMessageRow[]) {
+  const active = new Set<string>();
+  sortMessages(messages).forEach((message) => {
+    const event = parsePinEvent(message);
+    if (!event) return;
+    if (event.action === "pin") active.add(event.messageId);
+    else active.delete(event.messageId);
+  });
+  return active;
 }
 
 function getActiveReactions(messages: ShoeMessageRow[]) {
@@ -951,7 +973,7 @@ function MessageAttachmentFile({ path, isOwnMessage = false, expiresAt }: { path
   );
 }
 
-function MessageDeletePanel({ position, isOwnMessage, showShareAction, canShareImage, shareDisabledReason, onReact, onCopy, onEdit, onShare, onDelete, onClose }: { position: { left?: number; right?: number; top: number }; isOwnMessage: boolean; showShareAction: boolean; canShareImage: boolean; shareDisabledReason?: string; onReact: (reaction: "heart" | "laugh" | "like" | "love" | "yum") => void; onCopy: () => void; onEdit: () => void; onShare: (expiresInMinutes: number, downloadLimit: number) => Promise<void>; onDelete: () => Promise<void>; onClose: () => void }) {
+function MessageDeletePanel({ position, isOwnMessage, isPinned, showShareAction, canShareImage, shareDisabledReason, onReact, onCopy, onPin, onEdit, onShare, onDelete, onClose }: { position: { left?: number; right?: number; top: number }; isOwnMessage: boolean; isPinned: boolean; showShareAction: boolean; canShareImage: boolean; shareDisabledReason?: string; onReact: (reaction: "heart" | "laugh" | "like" | "love" | "yum") => void; onCopy: () => void; onPin: () => void; onEdit: () => void; onShare: (expiresInMinutes: number, downloadLimit: number) => Promise<void>; onDelete: () => Promise<void>; onClose: () => void }) {
   const reactionEmojiAssets = {
     laugh: FLUENT_EMOJI_ASSETS.find(({ emoji }) => emoji === "😂"),
     love: FLUENT_EMOJI_ASSETS.find(({ emoji }) => emoji === "😍"),
@@ -976,12 +998,14 @@ function MessageDeletePanel({ position, isOwnMessage, showShareAction, canShareI
         <button type="button" aria-label="Like reaction" title="Like" className={`${iconButton} text-blue-500 hover:bg-blue-500/10`} onClick={(event) => { event.preventDefault(); event.stopPropagation(); onReact("like"); onClose(); }}><img src={FLUENT_EMOJI_ASSETS.find(({ emoji }) => emoji === "👍")?.src ?? ""} alt="👍" draggable={false} className="size-6 object-contain" /></button>
         <span aria-hidden="true" className="mx-0.5 h-6 w-px bg-border" />
         <button type="button" aria-label="Copy message" title="Copy" className={`${iconButton} text-foreground hover:bg-accent`} onClick={(event) => { event.preventDefault(); event.stopPropagation(); onCopy(); onClose(); }}><Copy className="size-[18px]" /></button>
+        {!isOwnMessage ? <button type="button" aria-label={isPinned ? "Unpin message" : "Pin message"} title={isPinned ? "Unpin" : "Pin"} className={`${iconButton} text-foreground hover:bg-accent`} onClick={(event) => { event.preventDefault(); event.stopPropagation(); onPin(); onClose(); }}><Pin className="size-[18px]" /></button> : null}
         {isOwnMessage ? <button type="button" aria-label="Edit message" title="Edit" disabled={deleting || sharing} className={`${iconButton} text-foreground hover:bg-accent`} onClick={(event) => { event.preventDefault(); event.stopPropagation(); onEdit(); }}><Pencil className="size-[18px]" /></button> : null}
         {showShareAction ? (
           <button type="button" aria-label="Share image" title={canShareImage ? "Configure public image link" : shareDisabledReason || "This image cannot be shared"} disabled={!canShareImage || sharing || deleting} className={`${iconButton} text-foreground hover:bg-accent`} onClick={(event) => { event.preventDefault(); event.stopPropagation(); setShareError(""); setShareStatus(""); setShareOpen(true); }}>
             <Share2 className="size-[18px]" />
           </button>
         ) : null}
+        {isOwnMessage ? <button type="button" aria-label={isPinned ? "Unpin message" : "Pin message"} title={isPinned ? "Unpin" : "Pin"} className={`${iconButton} text-foreground hover:bg-accent`} onClick={(event) => { event.preventDefault(); event.stopPropagation(); onPin(); onClose(); }}><Pin className="size-[18px]" /></button> : null}
         {isOwnMessage ? (
           <button type="button" aria-label="Delete message" title="Delete" disabled={deleting} className={`${iconButton} text-red-500 hover:bg-red-500/10`} onClick={async (event) => {
             event.preventDefault(); event.stopPropagation();
@@ -1781,6 +1805,20 @@ export function ShoeMessageApp() {
     setIsRetryingExpiryDeletions(false);
   }
 
+  async function toggleMessagePin(messageId: string) {
+    if (!senderId || reactionLocksRef.current.has(`pin:${messageId}`)) return;
+    const lockKey = `pin:${messageId}`;
+    reactionLocksRef.current.add(lockKey);
+    const action = getActivePinnedMessageIds(messages).has(messageId) ? "unpin" : "pin";
+    try {
+      const { data, error } = await supabase.from("shoe_messages").insert({ content: `${PIN_EVENT_PREFIX}${action}:${messageId}`, shoe_id: null, sender_id: senderId, attachment_path: null, conversation_id: activeConversationId }).select("id, content, shoe_id, sender_id, created_at, attachment_path, attachment_expires_at, conversation_id").single();
+      if (error || !data) setConversationError("The message pin could not be updated. Please try again.");
+      else setMessages((current) => mergeMessages(current, [data]));
+    } catch {
+      setConversationError("The message pin could not be updated. Please try again.");
+    } finally { reactionLocksRef.current.delete(lockKey); }
+  }
+
   async function toggleMessageReaction(messageId: string, reactionType: "heart" | "laugh" | "like" | "love" | "yum") {
     // Lock per message so rapid taps cannot create competing reaction events.
     const lockKey = messageId;
@@ -2203,7 +2241,7 @@ export function ShoeMessageApp() {
     }
   }
 
-  const { deletedMessageIds, visibleMessages, visibleMessageById, reactions, reactionsByMessageId } = useMemo(() => {
+  const { deletedMessageIds, visibleMessages, visibleMessageById, reactions, reactionsByMessageId, pinnedMessageIds } = useMemo(() => {
     const deletedIds = new Set<string>();
     const latestEditByMessageId = new Map<string, ReturnType<typeof parseEditEvent>>();
     for (const eventRow of messages) {
@@ -2213,7 +2251,7 @@ export function ShoeMessageApp() {
       if (editEvent) latestEditByMessageId.set(editEvent.messageId, editEvent);
     }
     const visible = messages
-      .filter((message) => !parseReactionEvent(message) && !parseEditEvent(message) && !parseDeleteEvent(message) && !isImageShareEvent(message) && !isImageShareDownloadEvent(message))
+      .filter((message) => !parseReactionEvent(message) && !parsePinEvent(message) && !parseEditEvent(message) && !parseDeleteEvent(message) && !isImageShareEvent(message) && !isImageShareDownloadEvent(message))
       .map((message) => {
         if (deletedIds.has(message.id)) return { ...message, content: "Deleted a message", shoe_id: null, attachment_path: null, attachment_expires_at: null };
         const editEvent = latestEditByMessageId.get(message.id);
@@ -2233,6 +2271,7 @@ export function ShoeMessageApp() {
       visibleMessageById: byId,
       reactions: activeReactions,
       reactionsByMessageId: reactionsById,
+      pinnedMessageIds: getActivePinnedMessageIds(messages),
     };
   }, [messages]);
   const conversationPartnerName = activeAccount === "222222" ? "MAMI" : "DADI";
@@ -2804,6 +2843,7 @@ export function ShoeMessageApp() {
               const isDocumentAttachmentMessage = Boolean(message.attachment_path && !/\.(jpe?g|png|webp|mp3|m4a|wav|ogg|webm)$/i.test(message.attachment_path));
               const isExpiredDocumentAttachmentMessage = Boolean(!message.attachment_path && message.attachment_expires_at && displayedText === "File attachment");
               const messageReactions = reactionsByMessageId.get(message.id) ?? [];
+              const isPinned = pinnedMessageIds.has(message.id);
               const ownHeart = messageReactions.some((reaction) => reaction.sender_id === activeAccount && reaction.reaction === "heart");
               const heartingAccounts = new Set(messageReactions.filter((reaction) => reaction.reaction === "heart").map((reaction) => getMessageAccountId(reaction.sender_id)));
               const isMutualHeart = heartingAccounts.size >= 2;
@@ -2842,7 +2882,7 @@ export function ShoeMessageApp() {
                     <div
                       style={{ width: "fit-content", maxWidth: "100%", touchAction: "pan-y", userSelect: "none", WebkitUserSelect: "none", WebkitTouchCallout: "none", transform: "translate3d(0, 0, 0)", transition: "transform 160ms cubic-bezier(.2,.8,.2,1)", ...(isOwnMessage && isImageOnlyMessage ? { display: "flex", justifyContent: "flex-end", marginLeft: "auto", marginRight: 0 } : {}) }}
                       data-message-action-target={openDeletePanelMessageId === message.id ? "true" : undefined}
-                      className={`relative z-10 touch-pan-y select-none shadow-none transition-shadow duration-200 ease-out [&_*]:select-none [&_*]:[-webkit-touch-callout:none] ${quotedMessage ? "-mt-3 opacity-90" : ""} ${spotlightMessageId === message.id ? "shadow-[0_5px_14px_rgba(0,0,0,0.62)]" : ""} ${isImageOnlyMessage ? (isOwnMessage ? "ml-auto w-fit max-w-full rounded-none bg-transparent p-0 text-white" : "mr-auto w-fit max-w-full rounded-none bg-transparent p-0 text-white") : isEmojiOnlyMessage ? "w-fit max-w-full rounded-none bg-transparent p-0 text-inherit" : ((isDocumentAttachmentMessage && isOwnMessage) || isExpiredDocumentAttachmentMessage) ? `${isOwnMessage ? "ml-auto" : "mr-auto"} w-fit max-w-full rounded-none bg-transparent p-0 text-slate-800` : `rounded-3xl px-3 py-2.5 ${isOwnMessage ? `${bubbleTailClass} bg-blue-600 text-white` : `${continuesSequence ? continuesIntoNext ? "rounded-tl-md rounded-bl-md" : "rounded-tl-md" : "rounded-bl-md"} bg-slate-100 text-slate-800 dark:bg-slate-200 dark:text-slate-900`}`}`}
+                      className={`relative z-10 touch-pan-y select-none shadow-none transition-shadow duration-200 ease-out [&_*]:select-none [&_*]:[-webkit-touch-callout:none] ${quotedMessage ? "-mt-3 opacity-90" : ""} ${spotlightMessageId === message.id ? "shadow-[0_5px_14px_rgba(0,0,0,0.62)]" : ""} ${isPinned ? "ring-1 ring-red-500 ring-offset-1 ring-offset-background" : ""} ${isImageOnlyMessage ? (isOwnMessage ? "ml-auto w-fit max-w-full rounded-none bg-transparent p-0 text-white" : "mr-auto w-fit max-w-full rounded-none bg-transparent p-0 text-white") : isEmojiOnlyMessage ? "w-fit max-w-full rounded-none bg-transparent p-0 text-inherit" : ((isDocumentAttachmentMessage && isOwnMessage) || isExpiredDocumentAttachmentMessage) ? `${isOwnMessage ? "ml-auto" : "mr-auto"} w-fit max-w-full rounded-none bg-transparent p-0 text-slate-800` : `rounded-3xl px-3 py-2.5 ${isOwnMessage ? `${bubbleTailClass} bg-blue-600 text-white` : `${continuesSequence ? continuesIntoNext ? "rounded-tl-md rounded-bl-md" : "rounded-tl-md" : "rounded-bl-md"} bg-slate-100 text-slate-800 dark:bg-slate-200 dark:text-slate-900`}`}`}
                       onPointerDown={(event) => { if (isDeletedMessage) return; if (isImageOnlyMessage && !(event.target instanceof Element && event.target.closest("[data-message-image-hitbox]"))) return; startReplySwipe(message.id, isOwnMessage, event); startMessageLongPress(message.id, isOwnMessage, event); }}
                       onPointerMove={(event) => { if (!isDeletedMessage) moveReplySwipe(message.id, isOwnMessage, event); }}
                       onPointerUp={(event) => { if (!isDeletedMessage) endReplySwipe(message.id, event); }}
@@ -2855,8 +2895,9 @@ export function ShoeMessageApp() {
                       onDragStart={(event) => event.preventDefault()}
                       onClick={() => { if (!isDeletedMessage) handleMessageTap(message.id); }}
                     >
+                      {isPinned ? <img src={FLUENT_EMOJI_ASSETS.find(({ emoji }) => emoji === "📌")?.src ?? ""} alt="Pinned message" draggable={false} className="pointer-events-none absolute -right-2.5 -top-3 z-[70] size-7 -rotate-12 object-contain drop-shadow-md" /> : null}
                       {!isDeletedMessage && openDeletePanelMessageId === message.id ? createPortal(
-                        <MessageDeletePanel position={deletePanelPosition} isOwnMessage={isOwnMessage} showShareAction={isOwnMessage && isImageOnlyMessage} canShareImage={!parsedReply.isNsfw && !message.attachment_path?.startsWith("temporary/")} shareDisabledReason={parsedReply.isNsfw ? "18+ images cannot be shared indefinitely" : message.attachment_path?.startsWith("temporary/") ? "Temporary images cannot be shared indefinitely" : undefined} onReact={(reaction) => void toggleMessageReaction(message.id, reaction)} onCopy={() => void copyMessage(message)} onEdit={() => beginMessageEdit(message)} onShare={(expiresInMinutes, downloadLimit) => shareImageAttachment(message, expiresInMinutes, downloadLimit)} onDelete={() => deleteMessage(message)} onClose={() => setOpenDeletePanelMessageId(null)} />,
+                        <MessageDeletePanel position={deletePanelPosition} isOwnMessage={isOwnMessage} isPinned={isPinned} showShareAction={isOwnMessage && isImageOnlyMessage} canShareImage={!parsedReply.isNsfw && !message.attachment_path?.startsWith("temporary/")} shareDisabledReason={parsedReply.isNsfw ? "18+ images cannot be shared indefinitely" : message.attachment_path?.startsWith("temporary/") ? "Temporary images cannot be shared indefinitely" : undefined} onReact={(reaction) => void toggleMessageReaction(message.id, reaction)} onCopy={() => void copyMessage(message)} onPin={() => void toggleMessagePin(message.id)} onEdit={() => beginMessageEdit(message)} onShare={(expiresInMinutes, downloadLimit) => shareImageAttachment(message, expiresInMinutes, downloadLimit)} onDelete={() => deleteMessage(message)} onClose={() => setOpenDeletePanelMessageId(null)} />,
                         document.body,
                       ) : null}
                       {isDeletedMessage ? <p className={`py-1 text-sm italic ${isOwnMessage ? "text-blue-100" : "text-muted-foreground"}`}>Deleted a message</p> : message.attachment_path ? (
