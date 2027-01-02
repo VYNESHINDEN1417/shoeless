@@ -2830,7 +2830,7 @@ export function ShoeMessageApp() {
                     <span aria-hidden="true" className="size-9 shrink-0" />
                   ) : null}
                   <div
-                    style={{ width: "fit-content", maxWidth: "82%", marginLeft: isOwnMessage ? "auto" : 0, marginRight: isOwnMessage ? 0 : "auto", display: "flex", flexDirection: "column", alignItems: isOwnMessage ? "flex-end" : "flex-start", textAlign: isOwnMessage ? "right" : "left" }}
+                    style={{ width: "fit-content", maxWidth: "82%", marginLeft: isOwnMessage ? "auto" : 0, marginRight: isOwnMessage ? 0 : "auto", display: "flex", flexDirection: "column", alignItems: isOwnMessage ? "flex-end" : "flex-start" }}
                     className={`w-fit max-w-[82%] ${!isOwnMessage ? "mr-auto" : "ml-auto"}`}>
 
                     {!isDeletedMessage && quotedMessage ? <div className={`relative z-0 mb-1.5 w-fit max-w-full rounded-xl border-l-[3px] px-3 py-2 text-left shadow-sm ${getMessageAccountId(quotedMessage.sender_id) === activeAccount ? "border-blue-300 bg-blue-100/95 text-blue-900" : "border-slate-300 bg-white/95 text-slate-700"}`}><p className={`text-[10px] font-semibold ${getMessageAccountId(quotedMessage.sender_id) === activeAccount ? "text-blue-700" : "text-slate-600"}`}>{getMessageAccountId(quotedMessage.sender_id) === activeAccount ? "You" : getMessageAccountId(quotedMessage.sender_id)}</p><p className={`line-clamp-2 break-words text-xs ${getMessageAccountId(quotedMessage.sender_id) === activeAccount ? "text-blue-900" : "text-slate-700"}`}>{quotedMessage.attachment_path ? (/\.(jpe?g|png|webp)$/i.test(quotedMessage.attachment_path) ? "Photo" : "File attachment") : renderFluentEmojiText(quotedBody)}</p></div> : null}
@@ -2876,7 +2876,7 @@ export function ShoeMessageApp() {
                         </div>
                       ) : null}
                       {!isDeletedMessage && !isImageOnlyMessage && !(isOwnMessage && isDocumentAttachmentMessage) && !isExpiredDocumentAttachmentMessage ? (
-                        <p className={`whitespace-pre-wrap break-words ${isEmojiOnlyMessage ? "text-[130%]" : "text-sm"}`}>{renderFluentEmojiText(displayedText, isEmojiOnlyMessage)}</p>
+                        <p className={`whitespace-pre-wrap break-words text-left ${isEmojiOnlyMessage ? "text-[130%]" : "text-sm"}`}>{renderFluentEmojiText(displayedText, isEmojiOnlyMessage)}</p>
                       ) : null}
                       {!isDeletedMessage && messageReactions.length > 0 ? (
                         <div className="absolute bottom-[5px] right-[-3px] z-[60] flex translate-y-1/2 items-center gap-1">
