@@ -1613,10 +1613,17 @@ export function ShoeMessageApp() {
 
   const lastVisibleMessageIdRef = useRef<string | null>(null);
   const previousScreenRef = useRef<Screen | null>(null);
+  const suppressNextAutoScrollRef = useRef(false);
 
   useEffect(() => {
     const lastVisibleMessage = [...messages].reverse().find((message) => !parseReactionEvent(message) && !parsePinEvent(message) && !isImageShareEvent(message) && !isImageShareDownloadEvent(message) && !message.content.startsWith(PUBLIC_UPLOAD_SESSION_PREFIX) && !message.content.startsWith(PUBLIC_UPLOAD_FILE_PREFIX));
     const nextLastVisibleMessageId = lastVisibleMessage?.id ?? null;
+    if (suppressNextAutoScrollRef.current) {
+      suppressNextAutoScrollRef.current = false;
+      lastVisibleMessageIdRef.current = nextLastVisibleMessageId;
+      previousScreenRef.current = screen;
+      return;
+    }
     const enteringConversation = screen === "conversation" && previousScreenRef.current !== "conversation";
     if (
       nextLastVisibleMessageId &&
@@ -1812,11 +1819,22 @@ export function ShoeMessageApp() {
     if (!senderId || reactionLocksRef.current.has(`pin:${messageId}`)) return;
     const lockKey = `pin:${messageId}`;
     reactionLocksRef.current.add(lockKey);
+    const container = messagesRef.current;
+    const savedScrollTop = container?.scrollTop ?? 0;
     const action = getActivePinnedMessageIds(messages).has(messageId) ? "unpin" : "pin";
     try {
       const { data, error } = await supabase.from("shoe_messages").insert({ content: `${PIN_EVENT_PREFIX}${action}:${messageId}`, shoe_id: null, sender_id: senderId, attachment_path: null, conversation_id: activeConversationId }).select("id, content, shoe_id, sender_id, created_at, attachment_path, attachment_expires_at, conversation_id").single();
       if (error || !data) setConversationError("The message pin could not be updated. Please try again.");
-      else setMessages((current) => mergeMessages(current, [data]));
+      else {
+        suppressNextAutoScrollRef.current = true;
+        setMessages((current) => mergeMessages(current, [data]));
+        requestAnimationFrame(() => {
+          if (container && messagesRef.current === container) container.scrollTop = savedScrollTop;
+          requestAnimationFrame(() => {
+            if (container && messagesRef.current === container) container.scrollTop = savedScrollTop;
+          });
+        });
+      }
     } catch {
       setConversationError("The message pin could not be updated. Please try again.");
     } finally { reactionLocksRef.current.delete(lockKey); }
