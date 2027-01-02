@@ -146,13 +146,45 @@ const FLUENT_EMOJI_ASSETS: { emoji: string; src: string }[] = [
   {
     "emoji": "👀",
     "src": "https://cdn.jsdelivr.net/gh/microsoft/fluentui-emoji@main/assets/Eyes/3D/eyes_3d.png"
-  }
+  },
+  { emoji: "😃", src: "https://cdn.jsdelivr.net/gh/microsoft/fluentui-emoji@main/assets/Grinning face with big eyes/3D/grinning_face_with_big_eyes_3d.png" },
+  { emoji: "😆", src: "https://cdn.jsdelivr.net/gh/microsoft/fluentui-emoji@main/assets/Grinning squinting face/3D/grinning_squinting_face_3d.png" },
+  { emoji: "😉", src: "https://cdn.jsdelivr.net/gh/microsoft/fluentui-emoji@main/assets/Winking face/3D/winking_face_3d.png" },
+  { emoji: "😋", src: "https://cdn.jsdelivr.net/gh/microsoft/fluentui-emoji@main/assets/Face savoring food/3D/face_savoring_food_3d.png" },
+  { emoji: "😜", src: "https://cdn.jsdelivr.net/gh/microsoft/fluentui-emoji@main/assets/Winking face with tongue/3D/winking_face_with_tongue_3d.png" },
+  { emoji: "🤗", src: "https://cdn.jsdelivr.net/gh/microsoft/fluentui-emoji@main/assets/Smiling face with open hands/3D/smiling_face_with_open_hands_3d.png" },
+  { emoji: "🤩", src: "https://cdn.jsdelivr.net/gh/microsoft/fluentui-emoji@main/assets/Star-struck/3D/star-struck_3d.png" },
+  { emoji: "🥺", src: "https://cdn.jsdelivr.net/gh/microsoft/fluentui-emoji@main/assets/Pleading face/3D/pleading_face_3d.png" },
+  { emoji: "😤", src: "https://cdn.jsdelivr.net/gh/microsoft/fluentui-emoji@main/assets/Face with steam from nose/3D/face_with_steam_from_nose_3d.png" },
+  { emoji: "😱", src: "https://cdn.jsdelivr.net/gh/microsoft/fluentui-emoji@main/assets/Face screaming in fear/3D/face_screaming_in_fear_3d.png" },
+  { emoji: "🤯", src: "https://cdn.jsdelivr.net/gh/microsoft/fluentui-emoji@main/assets/Exploding head/3D/exploding_head_3d.png" },
+  { emoji: "🤮", src: "https://cdn.jsdelivr.net/gh/microsoft/fluentui-emoji@main/assets/Face vomiting/3D/face_vomiting_3d.png" },
+  { emoji: "🤫", src: "https://cdn.jsdelivr.net/gh/microsoft/fluentui-emoji@main/assets/Shushing face/3D/shushing_face_3d.png" },
+  { emoji: "🤭", src: "https://cdn.jsdelivr.net/gh/microsoft/fluentui-emoji@main/assets/Face with hand over mouth/3D/face_with_hand_over_mouth_3d.png" },
+  { emoji: "😇", src: "https://cdn.jsdelivr.net/gh/microsoft/fluentui-emoji@main/assets/Smiling face with halo/3D/smiling_face_with_halo_3d.png" },
+  { emoji: "😈", src: "https://cdn.jsdelivr.net/gh/microsoft/fluentui-emoji@main/assets/Smiling face with horns/3D/smiling_face_with_horns_3d.png" },
+  { emoji: "👻", src: "https://cdn.jsdelivr.net/gh/microsoft/fluentui-emoji@main/assets/Ghost/3D/ghost_3d.png" },
+  { emoji: "💩", src: "https://cdn.jsdelivr.net/gh/microsoft/fluentui-emoji@main/assets/Pile of poo/3D/pile_of_poo_3d.png" },
+  { emoji: "💔", src: "https://cdn.jsdelivr.net/gh/microsoft/fluentui-emoji@main/assets/Broken heart/3D/broken_heart_3d.png" },
+  { emoji: "💖", src: "https://cdn.jsdelivr.net/gh/microsoft/fluentui-emoji@main/assets/Sparkling heart/3D/sparkling_heart_3d.png" },
+  { emoji: "💗", src: "https://cdn.jsdelivr.net/gh/microsoft/fluentui-emoji@main/assets/Growing heart/3D/growing_heart_3d.png" },
+  { emoji: "💜", src: "https://cdn.jsdelivr.net/gh/microsoft/fluentui-emoji@main/assets/Purple heart/3D/purple_heart_3d.png" },
+  { emoji: "💚", src: "https://cdn.jsdelivr.net/gh/microsoft/fluentui-emoji@main/assets/Green heart/3D/green_heart_3d.png" },
+  { emoji: "🖤", src: "https://cdn.jsdelivr.net/gh/microsoft/fluentui-emoji@main/assets/Black heart/3D/black_heart_3d.png" },
+  { emoji: "🌹", src: "https://cdn.jsdelivr.net/gh/microsoft/fluentui-emoji@main/assets/Rose/3D/rose_3d.png" },
+  { emoji: "🌸", src: "https://cdn.jsdelivr.net/gh/microsoft/fluentui-emoji@main/assets/Cherry blossom/3D/cherry_blossom_3d.png" },
+  { emoji: "⭐", src: "https://cdn.jsdelivr.net/gh/microsoft/fluentui-emoji@main/assets/Star/3D/star_3d.png" },
+  { emoji: "🌈", src: "https://cdn.jsdelivr.net/gh/microsoft/fluentui-emoji@main/assets/Rainbow/3D/rainbow_3d.png" },
+  { emoji: "☀️", src: "https://cdn.jsdelivr.net/gh/microsoft/fluentui-emoji@main/assets/Sun/3D/sun_3d.png" },
+  { emoji: "🍕", src: "https://cdn.jsdelivr.net/gh/microsoft/fluentui-emoji@main/assets/Pizza/3D/pizza_3d.png" },
+  { emoji: "🍓", src: "https://cdn.jsdelivr.net/gh/microsoft/fluentui-emoji@main/assets/Strawberry/3D/strawberry_3d.png" },
+  { emoji: "🐱", src: "https://cdn.jsdelivr.net/gh/microsoft/fluentui-emoji@main/assets/Cat face/3D/cat_face_3d.png" },
 ];
 
 function renderFluentEmojiText(value: string): ReactNode {
   const emojiByGlyph = new Map(FLUENT_EMOJI_ASSETS.map((asset) => [asset.emoji, asset.src]));
   const emojiPattern = new RegExp(
-    FLUENT_EMOJI_ASSETS.map(({ emoji }) => emoji).sort((a, b) => b.length - a.length).join("|"),
+    `(${FLUENT_EMOJI_ASSETS.map(({ emoji }) => emoji).sort((a, b) => b.length - a.length).join("|")})`,
     "gu",
   );
   return value.split(emojiPattern).map((part, index) => {
@@ -2840,9 +2872,9 @@ export function ShoeMessageApp() {
               <button type="button" aria-label="Open gallery" disabled={isSending || !senderId} onClick={() => imageInputRef.current?.click()} className="grid size-8 shrink-0 place-items-center text-[#a9bbff]"><ImageIcon className="size-5" /></button>
               <button type="button" aria-label={isRecording ? "Stop recording" : "Record audio"} disabled={isSending || !senderId} onClick={() => isRecording ? stopAudioRecording() : void startAudioRecording()} className="grid size-8 shrink-0 place-items-center text-[#a9bbff]">{isRecording ? <Square className="size-4 fill-current" /> : <Mic className="size-5" />}</button>
               <div className="relative flex h-10 min-w-0 flex-1 items-center rounded-full bg-black px-3">
-                <Input aria-label={editingMessageId ? "Edit message" : "Write a message"} name="message" value={reply} onChange={(event) => setReply(event.target.value)} placeholder={editingMessageId ? "Edit message…" : isRecording ? "Recording audio…" : "Message"} autoComplete="off" maxLength={2000} className="h-9 min-w-0 border-0 bg-transparent px-0 text-[13px] text-white shadow-none placeholder:text-white/65 focus-visible:ring-0" />
+                <span aria-hidden="true" className="pointer-events-none absolute inset-x-3 top-1/2 -translate-y-1/2 overflow-hidden whitespace-pre text-[13px] text-white">{reply ? renderFluentEmojiText(reply) : null}</span><Input aria-label={editingMessageId ? "Edit message" : "Write a message"} name="message" value={reply} onChange={(event) => setReply(event.target.value)} placeholder={editingMessageId ? "Edit message…" : isRecording ? "Recording audio…" : "Message"} autoComplete="off" maxLength={2000} className="relative z-10 h-9 min-w-0 border-0 bg-transparent px-0 text-[13px] text-transparent caret-white shadow-none placeholder:text-white/65 focus-visible:ring-0" />
                 <button type="button" aria-label={editingMessageId ? "Cancel edit" : "Open emoji list"} onClick={() => editingMessageId ? (setEditingMessageId(null), setReply("")) : setEmojiPickerOpen((open) => !open)} className="ml-1 grid size-7 shrink-0 place-items-center text-[#a9bbff]">{editingMessageId ? <X className="size-5" /> : <Smile className="size-5" />}</button>
-                {emojiPickerOpen && !editingMessageId ? <div ref={emojiPickerRef} role="dialog" aria-label="Emoji picker" className="absolute bottom-full right-0 z-50 mb-3 grid w-64 grid-cols-8 gap-1 rounded-xl border border-border bg-background p-2 shadow-xl">{FLUENT_EMOJI_ASSETS.map(({ emoji, src }) => <button key={emoji} type="button" aria-label={`Insert ${emoji}`} title={emoji} onClick={() => insertEmoji(emoji)} className="grid size-8 place-items-center rounded hover:bg-accent"><img src={src} alt="" aria-hidden="true" draggable={false} className="size-7 object-contain" loading="lazy" /></button>)}</div> : null}
+                {emojiPickerOpen && !editingMessageId ? <div ref={emojiPickerRef} role="dialog" aria-label="Emoji picker" className="absolute bottom-full right-0 z-50 mb-3 grid max-h-64 w-64 grid-cols-8 gap-1 overflow-y-auto rounded-xl border border-border bg-background p-2 shadow-xl">{FLUENT_EMOJI_ASSETS.map(({ emoji, src }) => <button key={emoji} type="button" aria-label={`Insert ${emoji}`} title={emoji} onClick={() => insertEmoji(emoji)} className="grid size-8 place-items-center rounded hover:bg-accent"><img src={src} alt="" aria-hidden="true" draggable={false} className="size-7 object-contain" loading="lazy" /></button>)}</div> : null}
               </div>
               {reply.trim() || selectedImage ? <button type="submit" aria-label="Send message" disabled={isSending || !senderId} className="grid size-8 shrink-0 place-items-center text-[#a9bbff]">{isSending ? <LoaderCircle className="size-5 animate-spin" /> : <Send className="size-5" />}</button> : <button type="button" aria-label="Send thumbs up" disabled={isSending || !senderId} onClick={() => void sendThumbsUp()} className="grid size-8 shrink-0 place-items-center text-[#a9bbff]"><ThumbsUp className="size-5 fill-current" /></button>}
             </div>
