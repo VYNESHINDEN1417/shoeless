@@ -18,6 +18,8 @@ import { advanceRevealClick, isAllowedUsername, SECOND_ACCESS_ID, SHOE_MESSAGES 
 
 const SHOE_IMAGE = "https://shoeless.vercel.app/20261208_105117.png?v=2";
 // Emoji artwork: Microsoft Fluent Emoji (MIT License), served from the upstream asset repository.
+const optimizeEmojiImage = (src: string) => `https://images.weserv.nl/?url=${encodeURIComponent(src)}&q=70&output=webp`;
+
 const FLUENT_EMOJI_ASSETS: { emoji: string; src: string }[] = [
   {
     "emoji": "😀",
@@ -178,7 +180,107 @@ const FLUENT_EMOJI_ASSETS: { emoji: string; src: string }[] = [
   { emoji: "☀️", src: "https://cdn.jsdelivr.net/gh/microsoft/fluentui-emoji@main/assets/Sun/3D/sun_3d.png" },
   { emoji: "🍕", src: "https://cdn.jsdelivr.net/gh/microsoft/fluentui-emoji@main/assets/Pizza/3D/pizza_3d.png" },
   { emoji: "🍓", src: "https://cdn.jsdelivr.net/gh/microsoft/fluentui-emoji@main/assets/Strawberry/3D/strawberry_3d.png" },
-  { emoji: "🐱", src: "https://cdn.jsdelivr.net/gh/microsoft/fluentui-emoji@main/assets/Cat face/3D/cat_face_3d.png" },
+  { emoji: "🐱", src: "https://cdn.jsdelivr.net/gh/microsoft/fluentui-emoji@main/assets/Cat face/3D/cat_face_3d.png" },,
+  { emoji: "😁", src: "https://cdn.jsdelivr.net/gh/microsoft/fluentui-emoji@main/assets/Beaming face with smiling eyes/3D/beaming_face_with_smiling_eyes_3d.png" },
+  { emoji: "😄", src: "https://cdn.jsdelivr.net/gh/microsoft/fluentui-emoji@main/assets/Grinning face with smiling eyes/3D/grinning_face_with_smiling_eyes_3d.png" },
+  { emoji: "😏", src: "https://cdn.jsdelivr.net/gh/microsoft/fluentui-emoji@main/assets/Smirking face/3D/smirking_face_3d.png" },
+  { emoji: "😒", src: "https://cdn.jsdelivr.net/gh/microsoft/fluentui-emoji@main/assets/Unamused face/3D/unamused_face_3d.png" },
+  { emoji: "😔", src: "https://cdn.jsdelivr.net/gh/microsoft/fluentui-emoji@main/assets/Pensive face/3D/pensive_face_3d.png" },
+  { emoji: "😕", src: "https://cdn.jsdelivr.net/gh/microsoft/fluentui-emoji@main/assets/Confused face/3D/confused_face_3d.png" },
+  { emoji: "🙃", src: "https://cdn.jsdelivr.net/gh/microsoft/fluentui-emoji@main/assets/Upside-down face/3D/upside-down_face_3d.png" },
+  { emoji: "😬", src: "https://cdn.jsdelivr.net/gh/microsoft/fluentui-emoji@main/assets/Grimacing face/3D/grimacing_face_3d.png" },
+  { emoji: "😮", src: "https://cdn.jsdelivr.net/gh/microsoft/fluentui-emoji@main/assets/Face with open mouth/3D/face_with_open_mouth_3d.png" },
+  { emoji: "😯", src: "https://cdn.jsdelivr.net/gh/microsoft/fluentui-emoji@main/assets/Hushed face/3D/hushed_face_3d.png" },
+  { emoji: "😲", src: "https://cdn.jsdelivr.net/gh/microsoft/fluentui-emoji@main/assets/Astonished face/3D/astonished_face_3d.png" },
+  { emoji: "😳", src: "https://cdn.jsdelivr.net/gh/microsoft/fluentui-emoji@main/assets/Flushed face/3D/flushed_face_3d.png" },
+  { emoji: "🥵", src: "https://cdn.jsdelivr.net/gh/microsoft/fluentui-emoji@main/assets/Hot face/3D/hot_face_3d.png" },
+  { emoji: "🥶", src: "https://cdn.jsdelivr.net/gh/microsoft/fluentui-emoji@main/assets/Cold face/3D/cold_face_3d.png" },
+  { emoji: "🤢", src: "https://cdn.jsdelivr.net/gh/microsoft/fluentui-emoji@main/assets/Nauseated face/3D/nauseated_face_3d.png" },
+  { emoji: "🤧", src: "https://cdn.jsdelivr.net/gh/microsoft/fluentui-emoji@main/assets/Sneezing face/3D/sneezing_face_3d.png" },
+  { emoji: "😷", src: "https://cdn.jsdelivr.net/gh/microsoft/fluentui-emoji@main/assets/Face with medical mask/3D/face_with_medical_mask_3d.png" },
+  { emoji: "🤒", src: "https://cdn.jsdelivr.net/gh/microsoft/fluentui-emoji@main/assets/Face with thermometer/3D/face_with_thermometer_3d.png" },
+  { emoji: "🤕", src: "https://cdn.jsdelivr.net/gh/microsoft/fluentui-emoji@main/assets/Face with head-bandage/3D/face_with_head-bandage_3d.png" },
+  { emoji: "🥴", src: "https://cdn.jsdelivr.net/gh/microsoft/fluentui-emoji@main/assets/Woozy face/3D/woozy_face_3d.png" },
+  { emoji: "🤠", src: "https://cdn.jsdelivr.net/gh/microsoft/fluentui-emoji@main/assets/Cowboy hat face/3D/cowboy_hat_face_3d.png" },
+  { emoji: "🤓", src: "https://cdn.jsdelivr.net/gh/microsoft/fluentui-emoji@main/assets/Nerd face/3D/nerd_face_3d.png" },
+  { emoji: "🧐", src: "https://cdn.jsdelivr.net/gh/microsoft/fluentui-emoji@main/assets/Face with monocle/3D/face_with_monocle_3d.png" },
+  { emoji: "🤡", src: "https://cdn.jsdelivr.net/gh/microsoft/fluentui-emoji@main/assets/Clown face/3D/clown_face_3d.png" },
+  { emoji: "💋", src: "https://cdn.jsdelivr.net/gh/microsoft/fluentui-emoji@main/assets/Kiss mark/3D/kiss_mark_3d.png" },
+  { emoji: "👄", src: "https://cdn.jsdelivr.net/gh/microsoft/fluentui-emoji@main/assets/Mouth/3D/mouth_3d.png" },
+  { emoji: "👅", src: "https://cdn.jsdelivr.net/gh/microsoft/fluentui-emoji@main/assets/Tongue/3D/tongue_3d.png" },
+  { emoji: "👂", src: "https://cdn.jsdelivr.net/gh/microsoft/fluentui-emoji@main/assets/Ear/Dark/3D/ear_3d_dark.png" },
+  { emoji: "👃", src: "https://cdn.jsdelivr.net/gh/microsoft/fluentui-emoji@main/assets/Nose/Dark/3D/nose_3d_dark.png" },
+  { emoji: "👁️", src: "https://cdn.jsdelivr.net/gh/microsoft/fluentui-emoji@main/assets/Eye/3D/eye_3d.png" },
+  { emoji: "🧠", src: "https://cdn.jsdelivr.net/gh/microsoft/fluentui-emoji@main/assets/Brain/3D/brain_3d.png" },
+  { emoji: "💪", src: "https://cdn.jsdelivr.net/gh/microsoft/fluentui-emoji@main/assets/Flexed biceps/Dark/3D/flexed_biceps_3d_dark.png" },
+  { emoji: "🦾", src: "https://cdn.jsdelivr.net/gh/microsoft/fluentui-emoji@main/assets/Mechanical arm/3D/mechanical_arm_3d.png" },
+  { emoji: "🦿", src: "https://cdn.jsdelivr.net/gh/microsoft/fluentui-emoji@main/assets/Mechanical leg/3D/mechanical_leg_3d.png" },
+  { emoji: "🦵", src: "https://cdn.jsdelivr.net/gh/microsoft/fluentui-emoji@main/assets/Leg/Dark/3D/leg_3d_dark.png" },
+  { emoji: "🦶", src: "https://cdn.jsdelivr.net/gh/microsoft/fluentui-emoji@main/assets/Foot/Dark/3D/foot_3d_dark.png" },
+  { emoji: "👋", src: "https://cdn.jsdelivr.net/gh/microsoft/fluentui-emoji@main/assets/Waving hand/Dark/3D/waving_hand_3d_dark.png" },
+  { emoji: "🤚", src: "https://cdn.jsdelivr.net/gh/microsoft/fluentui-emoji@main/assets/Raised back of hand/Dark/3D/raised_back_of_hand_3d_dark.png" },
+  { emoji: "✋", src: "https://cdn.jsdelivr.net/gh/microsoft/fluentui-emoji@main/assets/Raised hand/Dark/3D/raised_hand_3d_dark.png" },
+  { emoji: "🖐️", src: "https://cdn.jsdelivr.net/gh/microsoft/fluentui-emoji@main/assets/Hand with fingers splayed/Dark/3D/hand_with_fingers_splayed_3d_dark.png" },
+  { emoji: "🤌", src: "https://cdn.jsdelivr.net/gh/microsoft/fluentui-emoji@main/assets/Pinched fingers/Dark/3D/pinched_fingers_3d_dark.png" },
+  { emoji: "🤏", src: "https://cdn.jsdelivr.net/gh/microsoft/fluentui-emoji@main/assets/Pinching hand/Dark/3D/pinching_hand_3d_dark.png" },
+  { emoji: "✌️", src: "https://cdn.jsdelivr.net/gh/microsoft/fluentui-emoji@main/assets/Victory hand/Dark/3D/victory_hand_3d_dark.png" },
+  { emoji: "🤞", src: "https://cdn.jsdelivr.net/gh/microsoft/fluentui-emoji@main/assets/Crossed fingers/Dark/3D/crossed_fingers_3d_dark.png" },
+  { emoji: "🤟", src: "https://cdn.jsdelivr.net/gh/microsoft/fluentui-emoji@main/assets/Love-you gesture/Dark/3D/love-you_gesture_3d_dark.png" },
+  { emoji: "🤘", src: "https://cdn.jsdelivr.net/gh/microsoft/fluentui-emoji@main/assets/Sign of the horns/Dark/3D/sign_of_the_horns_3d_dark.png" },
+  { emoji: "🤙", src: "https://cdn.jsdelivr.net/gh/microsoft/fluentui-emoji@main/assets/Call me hand/Dark/3D/call_me_hand_3d_dark.png" },
+  { emoji: "👈", src: "https://cdn.jsdelivr.net/gh/microsoft/fluentui-emoji@main/assets/Backhand index pointing left/Dark/3D/backhand_index_pointing_left_3d_dark.png" },
+  { emoji: "👉", src: "https://cdn.jsdelivr.net/gh/microsoft/fluentui-emoji@main/assets/Backhand index pointing right/Dark/3D/backhand_index_pointing_right_3d_dark.png" },
+  { emoji: "👆", src: "https://cdn.jsdelivr.net/gh/microsoft/fluentui-emoji@main/assets/Backhand index pointing up/Dark/3D/backhand_index_pointing_up_3d_dark.png" },
+  { emoji: "👇", src: "https://cdn.jsdelivr.net/gh/microsoft/fluentui-emoji@main/assets/Backhand index pointing down/Dark/3D/backhand_index_pointing_down_3d_dark.png" },
+  { emoji: "☝️", src: "https://cdn.jsdelivr.net/gh/microsoft/fluentui-emoji@main/assets/Index pointing up/Dark/3D/index_pointing_up_3d_dark.png" },
+  { emoji: "✊", src: "https://cdn.jsdelivr.net/gh/microsoft/fluentui-emoji@main/assets/Raised fist/Dark/3D/raised_fist_3d_dark.png" },
+  { emoji: "👊", src: "https://cdn.jsdelivr.net/gh/microsoft/fluentui-emoji@main/assets/Oncoming fist/Dark/3D/oncoming_fist_3d_dark.png" },
+  { emoji: "🤛", src: "https://cdn.jsdelivr.net/gh/microsoft/fluentui-emoji@main/assets/Left-facing fist/Dark/3D/left-facing_fist_3d_dark.png" },
+  { emoji: "🤜", src: "https://cdn.jsdelivr.net/gh/microsoft/fluentui-emoji@main/assets/Right-facing fist/Dark/3D/right-facing_fist_3d_dark.png" },
+  { emoji: "🤲", src: "https://cdn.jsdelivr.net/gh/microsoft/fluentui-emoji@main/assets/Palms up together/Dark/3D/palms_up_together_3d_dark.png" },
+  { emoji: "👐", src: "https://cdn.jsdelivr.net/gh/microsoft/fluentui-emoji@main/assets/Open hands/Dark/3D/open_hands_3d_dark.png" },
+  { emoji: "🙌", src: "https://cdn.jsdelivr.net/gh/microsoft/fluentui-emoji@main/assets/Raising hands/Dark/3D/raising_hands_3d_dark.png" },
+  { emoji: "🫂", src: "https://cdn.jsdelivr.net/gh/microsoft/fluentui-emoji@main/assets/People hugging/3D/people_hugging_3d.png" },
+  { emoji: "👣", src: "https://cdn.jsdelivr.net/gh/microsoft/fluentui-emoji@main/assets/Footprints/3D/footprints_3d.png" },
+  { emoji: "🦷", src: "https://cdn.jsdelivr.net/gh/microsoft/fluentui-emoji@main/assets/Tooth/3D/tooth_3d.png" },
+  { emoji: "🦴", src: "https://cdn.jsdelivr.net/gh/microsoft/fluentui-emoji@main/assets/Bone/3D/bone_3d.png" },
+  { emoji: "🐶", src: "https://cdn.jsdelivr.net/gh/microsoft/fluentui-emoji@main/assets/Dog face/3D/dog_face_3d.png" },
+  { emoji: "🐼", src: "https://cdn.jsdelivr.net/gh/microsoft/fluentui-emoji@main/assets/Panda/3D/panda_3d.png" },
+  { emoji: "🐻", src: "https://cdn.jsdelivr.net/gh/microsoft/fluentui-emoji@main/assets/Bear/3D/bear_3d.png" },
+  { emoji: "🐨", src: "https://cdn.jsdelivr.net/gh/microsoft/fluentui-emoji@main/assets/Koala/3D/koala_3d.png" },
+  { emoji: "🦊", src: "https://cdn.jsdelivr.net/gh/microsoft/fluentui-emoji@main/assets/Fox/3D/fox_3d.png" },
+  { emoji: "🐸", src: "https://cdn.jsdelivr.net/gh/microsoft/fluentui-emoji@main/assets/Frog/3D/frog_3d.png" },
+  { emoji: "🐵", src: "https://cdn.jsdelivr.net/gh/microsoft/fluentui-emoji@main/assets/Monkey face/3D/monkey_face_3d.png" },
+  { emoji: "🐧", src: "https://cdn.jsdelivr.net/gh/microsoft/fluentui-emoji@main/assets/Penguin/3D/penguin_3d.png" },
+  { emoji: "🐦", src: "https://cdn.jsdelivr.net/gh/microsoft/fluentui-emoji@main/assets/Bird/3D/bird_3d.png" },
+  { emoji: "🦋", src: "https://cdn.jsdelivr.net/gh/microsoft/fluentui-emoji@main/assets/Butterfly/3D/butterfly_3d.png" },
+  { emoji: "🐝", src: "https://cdn.jsdelivr.net/gh/microsoft/fluentui-emoji@main/assets/Honeybee/3D/honeybee_3d.png" },
+  { emoji: "🐢", src: "https://cdn.jsdelivr.net/gh/microsoft/fluentui-emoji@main/assets/Turtle/3D/turtle_3d.png" },
+  { emoji: "🐬", src: "https://cdn.jsdelivr.net/gh/microsoft/fluentui-emoji@main/assets/Dolphin/3D/dolphin_3d.png" },
+  { emoji: "🦈", src: "https://cdn.jsdelivr.net/gh/microsoft/fluentui-emoji@main/assets/Shark/3D/shark_3d.png" },
+  { emoji: "🐙", src: "https://cdn.jsdelivr.net/gh/microsoft/fluentui-emoji@main/assets/Octopus/3D/octopus_3d.png" },
+  { emoji: "🦄", src: "https://cdn.jsdelivr.net/gh/microsoft/fluentui-emoji@main/assets/Unicorn/3D/unicorn_3d.png" },
+  { emoji: "🌻", src: "https://cdn.jsdelivr.net/gh/microsoft/fluentui-emoji@main/assets/Sunflower/3D/sunflower_3d.png" },
+  { emoji: "🌷", src: "https://cdn.jsdelivr.net/gh/microsoft/fluentui-emoji@main/assets/Tulip/3D/tulip_3d.png" },
+  { emoji: "🌼", src: "https://cdn.jsdelivr.net/gh/microsoft/fluentui-emoji@main/assets/Blossom/3D/blossom_3d.png" },
+  { emoji: "🍀", src: "https://cdn.jsdelivr.net/gh/microsoft/fluentui-emoji@main/assets/Four leaf clover/3D/four_leaf_clover_3d.png" },
+  { emoji: "🌙", src: "https://cdn.jsdelivr.net/gh/microsoft/fluentui-emoji@main/assets/Crescent moon/3D/crescent_moon_3d.png" },
+  { emoji: "🌞", src: "https://cdn.jsdelivr.net/gh/microsoft/fluentui-emoji@main/assets/Sun with face/3D/sun_with_face_3d.png" },
+  { emoji: "☁️", src: "https://cdn.jsdelivr.net/gh/microsoft/fluentui-emoji@main/assets/Cloud/3D/cloud_3d.png" },
+  { emoji: "⚡", src: "https://cdn.jsdelivr.net/gh/microsoft/fluentui-emoji@main/assets/High voltage/3D/high_voltage_3d.png" },
+  { emoji: "❄️", src: "https://cdn.jsdelivr.net/gh/microsoft/fluentui-emoji@main/assets/Snowflake/3D/snowflake_3d.png" },
+  { emoji: "☔", src: "https://cdn.jsdelivr.net/gh/microsoft/fluentui-emoji@main/assets/Umbrella with rain drops/3D/umbrella_with_rain_drops_3d.png" },
+  { emoji: "🍎", src: "https://cdn.jsdelivr.net/gh/microsoft/fluentui-emoji@main/assets/Red apple/3D/red_apple_3d.png" },
+  { emoji: "🍌", src: "https://cdn.jsdelivr.net/gh/microsoft/fluentui-emoji@main/assets/Banana/3D/banana_3d.png" },
+  { emoji: "🍇", src: "https://cdn.jsdelivr.net/gh/microsoft/fluentui-emoji@main/assets/Grapes/3D/grapes_3d.png" },
+  { emoji: "🍉", src: "https://cdn.jsdelivr.net/gh/microsoft/fluentui-emoji@main/assets/Watermelon/3D/watermelon_3d.png" },
+  { emoji: "🍒", src: "https://cdn.jsdelivr.net/gh/microsoft/fluentui-emoji@main/assets/Cherries/3D/cherries_3d.png" },
+  { emoji: "🍑", src: "https://cdn.jsdelivr.net/gh/microsoft/fluentui-emoji@main/assets/Peach/3D/peach_3d.png" },
+  { emoji: "🥑", src: "https://cdn.jsdelivr.net/gh/microsoft/fluentui-emoji@main/assets/Avocado/3D/avocado_3d.png" },
+  { emoji: "🍔", src: "https://cdn.jsdelivr.net/gh/microsoft/fluentui-emoji@main/assets/Hamburger/3D/hamburger_3d.png" },
+  { emoji: "🍟", src: "https://cdn.jsdelivr.net/gh/microsoft/fluentui-emoji@main/assets/French fries/3D/french_fries_3d.png" },
+  { emoji: "🍩", src: "https://cdn.jsdelivr.net/gh/microsoft/fluentui-emoji@main/assets/Doughnut/3D/doughnut_3d.png" },
+  { emoji: "🍪", src: "https://cdn.jsdelivr.net/gh/microsoft/fluentui-emoji@main/assets/Cookie/3D/cookie_3d.png" },
 ];
 
 function renderFluentEmojiText(value: string): ReactNode {
@@ -190,7 +292,7 @@ function renderFluentEmojiText(value: string): ReactNode {
   return value.split(emojiPattern).map((part, index) => {
     const src = emojiByGlyph.get(part);
     return src
-      ? <img key={index} src={src} alt={part} draggable={false} loading="lazy" className="mx-0.5 inline-block size-[1.35em] align-[-0.28em] object-contain" />
+      ? <img key={index} src={optimizeEmojiImage(src)} alt={part} draggable={false} loading="lazy" className="mx-0.5 inline-block size-[1.35em] align-[-0.28em] object-contain" />
       : <span key={index}>{part}</span>;
   });
 }
@@ -2903,7 +3005,7 @@ export function ShoeMessageApp() {
               <div className="relative flex h-10 min-w-0 flex-1 items-center rounded-full bg-black px-3">
                 <span aria-hidden="true" className="pointer-events-none absolute left-3 right-9 top-1/2 -translate-y-1/2 overflow-hidden whitespace-pre text-[13px] leading-normal text-white">{reply ? renderFluentEmojiText(reply) : null}</span><Input aria-label={editingMessageId ? "Edit message" : "Write a message"} name="message" value={reply} onChange={(event) => setReply(event.target.value)} placeholder={editingMessageId ? "Edit message…" : isRecording ? "Recording audio…" : "Message"} autoComplete="off" maxLength={2000} className="relative z-10 h-9 min-w-0 flex-1 border-0 bg-transparent px-0 text-[13px] text-transparent caret-white shadow-none placeholder:text-white/65 focus-visible:ring-0" />
                 <button type="button" aria-label={editingMessageId ? "Cancel edit" : "Open emoji list"} onClick={() => editingMessageId ? (setEditingMessageId(null), setReply("")) : setEmojiPickerOpen((open) => !open)} className="ml-1 grid size-7 shrink-0 place-items-center text-[#a9bbff]">{editingMessageId ? <X className="size-5" /> : <Smile className="size-5" />}</button>
-                {emojiPickerOpen && !editingMessageId ? <div ref={emojiPickerRef} role="dialog" aria-label="Emoji picker" className="absolute bottom-full right-0 z-50 mb-3 grid max-h-64 w-64 grid-cols-8 gap-1 overflow-y-auto rounded-xl border border-border bg-background p-2 shadow-xl">{FLUENT_EMOJI_ASSETS.map(({ emoji, src }) => <button key={emoji} type="button" aria-label={`Insert ${emoji}`} title={emoji} onClick={() => insertEmoji(emoji)} className="grid size-8 place-items-center rounded hover:bg-accent"><img src={src} alt="" aria-hidden="true" draggable={false} className="size-7 object-contain" loading="lazy" /></button>)}</div> : null}
+                {emojiPickerOpen && !editingMessageId ? <div ref={emojiPickerRef} role="dialog" aria-label="Emoji picker" className="absolute bottom-full right-0 z-50 mb-3 grid max-h-64 w-64 grid-cols-8 gap-1 overflow-y-auto rounded-xl border border-border bg-background p-2 shadow-xl">{FLUENT_EMOJI_ASSETS.map(({ emoji, src }) => <button key={emoji} type="button" aria-label={`Insert ${emoji}`} title={emoji} onClick={() => insertEmoji(emoji)} className="grid size-8 place-items-center rounded hover:bg-accent"><img src={optimizeEmojiImage(src)} alt="" aria-hidden="true" draggable={false} className="size-7 object-contain" loading="lazy" /></button>)}</div> : null}
               </div>
               {reply.trim() || selectedImage ? <button type="submit" aria-label="Send message" disabled={isSending || !senderId} className="grid size-8 shrink-0 place-items-center text-[#a9bbff]">{isSending ? <LoaderCircle className="size-5 animate-spin" /> : <Send className="size-5" />}</button> : <button type="button" aria-label="Send thumbs up" disabled={isSending || !senderId} onClick={() => void sendThumbsUp()} className="grid size-8 shrink-0 place-items-center text-[#a9bbff]"><ThumbsUp className="size-5 fill-current" /></button>}
             </div>
