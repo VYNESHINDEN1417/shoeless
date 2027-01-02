@@ -283,7 +283,7 @@ const FLUENT_EMOJI_ASSETS: { emoji: string; src: string }[] = [
   { emoji: "🍪", src: "https://cdn.jsdelivr.net/gh/microsoft/fluentui-emoji@main/assets/Cookie/3D/cookie_3d.png" },
 ];
 
-function renderFluentEmojiText(value: string): ReactNode {
+function renderFluentEmojiText(value: string, emojiOnly = false): ReactNode {
   const emojiByGlyph = new Map(FLUENT_EMOJI_ASSETS.map((asset) => [asset.emoji, asset.src]));
   const emojiPattern = new RegExp(
     `(${FLUENT_EMOJI_ASSETS.map(({ emoji }) => emoji).sort((a, b) => b.length - a.length).join("|")})`,
@@ -292,7 +292,7 @@ function renderFluentEmojiText(value: string): ReactNode {
   return value.split(emojiPattern).map((part, index) => {
     const src = emojiByGlyph.get(part);
     return src
-      ? <img key={index} src={optimizeEmojiImage(src)} alt={part} draggable={false} loading="lazy" className="mx-0.5 inline-block size-[1.35em] align-[-0.28em] object-contain" />
+      ? <img key={index} src={optimizeEmojiImage(src)} alt={part} draggable={false} loading="lazy" className="mx-0.5 inline-block align-[-0.28em] object-contain" style={emojiOnly ? { width: "1.755em", height: "1.755em" } : { width: "1.35em", height: "1.35em" }} />
       : <span key={index}>{part}</span>;
   });
 }
@@ -2869,7 +2869,7 @@ export function ShoeMessageApp() {
                         </div>
                       ) : null}
                       {!isDeletedMessage && !isImageOnlyMessage && !(isOwnMessage && isDocumentAttachmentMessage) && !isExpiredDocumentAttachmentMessage ? (
-                        <p className={`whitespace-pre-wrap break-words ${isEmojiOnlyMessage ? "text-[130%]" : "text-sm"}`}>{renderFluentEmojiText(displayedText)}</p>
+                        <p className={`whitespace-pre-wrap break-words ${isEmojiOnlyMessage ? "text-[130%]" : "text-sm"}`}>{renderFluentEmojiText(displayedText, isEmojiOnlyMessage)}</p>
                       ) : null}
                       {!isDeletedMessage && messageReactions.length > 0 ? (
                         <div className="absolute bottom-[5px] right-[-3px] z-[60] flex translate-y-1/2 items-center gap-1">
