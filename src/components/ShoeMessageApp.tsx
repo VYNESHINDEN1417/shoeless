@@ -299,7 +299,7 @@ function renderFluentEmojiText(value: string, emojiOnly = false): ReactNode {
       })}
     </span>
   );
-  return value.split("\\n").map((line, index) => renderLine(line.replace(/^[\\t ]+/, ""), index));
+  return value.split("\n").map((line, index) => renderLine(line.replace(/^[\t ]+/, ""), index));
 }
 
 const PROFILE_IMAGES: Record<string, string> = {
