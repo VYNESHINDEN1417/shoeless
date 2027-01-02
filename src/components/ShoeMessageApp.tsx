@@ -957,6 +957,18 @@ export function ShoeMessageApp() {
   const [selectedImageIsNsfw, setSelectedImageIsNsfw] = useState(false);
   const [selectedImageExpiryMinutes, setSelectedImageExpiryMinutes] = useState(10);
   const [emojiPickerOpen, setEmojiPickerOpen] = useState(false);
+  const emojiPickerRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    if (!emojiPickerOpen) return;
+    const handleOutsidePointerDown = (event: PointerEvent) => {
+      if (event.target instanceof Node && !emojiPickerRef.current?.contains(event.target)) {
+        setEmojiPickerOpen(false);
+      }
+    };
+    document.addEventListener("pointerdown", handleOutsidePointerDown);
+    return () => document.removeEventListener("pointerdown", handleOutsidePointerDown);
+  }, [emojiPickerOpen]);
   const [isRecording, setIsRecording] = useState(false);
   const [recordingError, setRecordingError] = useState("");
   const mediaRecorderRef = useRef<MediaRecorder | null>(null);
@@ -1803,7 +1815,6 @@ export function ShoeMessageApp() {
 
   function insertEmoji(emoji: string) {
     setReply((current) => current + emoji);
-    setEmojiPickerOpen(false);
   }
 
   async function sendThumbsUp() {
@@ -2685,7 +2696,7 @@ export function ShoeMessageApp() {
               <div className="relative flex h-10 min-w-0 flex-1 items-center rounded-full bg-black px-3">
                 <Input aria-label={editingMessageId ? "Edit message" : "Write a message"} name="message" value={reply} onChange={(event) => setReply(event.target.value)} placeholder={editingMessageId ? "Edit message…" : isRecording ? "Recording audio…" : "Message"} autoComplete="off" maxLength={2000} className="h-9 min-w-0 border-0 bg-transparent px-0 text-[13px] text-white shadow-none placeholder:text-white/65 focus-visible:ring-0" />
                 <button type="button" aria-label={editingMessageId ? "Cancel edit" : "Open emoji list"} onClick={() => editingMessageId ? (setEditingMessageId(null), setReply("")) : setEmojiPickerOpen((open) => !open)} className="ml-1 grid size-7 shrink-0 place-items-center text-[#a9bbff]">{editingMessageId ? <X className="size-5" /> : <Smile className="size-5" />}</button>
-                {emojiPickerOpen && !editingMessageId ? <div role="dialog" aria-label="Emoji picker" className="absolute bottom-full right-0 z-50 mb-3 grid w-64 grid-cols-8 gap-1 rounded-xl border border-border bg-background p-2 shadow-xl">{["😀","😂","🥹","😍","😘","😊","😭","😎","🤔","🙄","❤️","💕","🔥","👍","🙏","🎉","👏","🥰","😅","💀","✨","💙","🤍","🤣","😴","🤝","🥳","😢","😡","💯","🫶","👀"].map((emoji) => <button key={emoji} type="button" onClick={() => insertEmoji(emoji)} className="grid size-7 place-items-center rounded hover:bg-accent">{emoji}</button>)}</div> : null}
+                {emojiPickerOpen && !editingMessageId ? <div ref={emojiPickerRef} role="dialog" aria-label="Emoji picker" className="absolute bottom-full right-0 z-50 mb-3 grid w-64 grid-cols-8 gap-1 rounded-xl border border-border bg-background p-2 shadow-xl">{["😀","😂","🥹","😍","😘","😊","😭","😎","🤔","🙄","❤️","💕","🔥","👍","🙏","🎉","👏","🥰","😅","💀","✨","💙","🤍","🤣","😴","🤝","🥳","😢","😡","💯","🫶","👀"].map((emoji) => <button key={emoji} type="button" onClick={() => insertEmoji(emoji)} className="grid size-7 place-items-center rounded hover:bg-accent">{emoji}</button>)}</div> : null}
               </div>
               {reply.trim() || selectedImage ? <button type="submit" aria-label="Send message" disabled={isSending || !senderId} className="grid size-8 shrink-0 place-items-center text-[#a9bbff]">{isSending ? <LoaderCircle className="size-5 animate-spin" /> : <Send className="size-5" />}</button> : <button type="button" aria-label="Send thumbs up" disabled={isSending || !senderId} onClick={() => void sendThumbsUp()} className="grid size-8 shrink-0 place-items-center text-[#a9bbff]"><ThumbsUp className="size-5 fill-current" /></button>}
             </div>
